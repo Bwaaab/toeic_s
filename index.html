@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="토익스터디" />
+  <meta name="theme-color" content="#4F46E5" />
+  <title>겨울방학 토익 끝장 스터디</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 헤더 -->
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-group">
+          <div class="brand-icon" aria-hidden="true">🎯</div>
+          <div>
+            <h1 id="studyTitle" class="brand-title">겨울방학 토익 끝장 스터디</h1>
+            <div class="brand-meta">
+              <span id="ddayBadge" class="badge badge-primary">D-?</span>
+              <span id="modeBadge" class="badge badge-neutral">연결 확인 중...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="refreshBtn" class="btn btn-icon" type="button" title="새로고침" aria-label="새로고침">
+            <span class="refresh-icon">↻</span>
+          </button>
+          <button id="profileBtn" class="btn btn-profile" type="button">
+            <span id="profileDot" class="avatar-dot"></span>
+            <span id="profileName">로그인 / 등록</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 탭 네비게이션 -->
+      <nav class="tab-nav" aria-label="주요 메뉴">
+        <button class="tab-btn active" data-tab="dashboard" type="button">📊 대시보드</button>
+        <button class="tab-btn" data-tab="checkin" type="button">✍️ 오늘 기록</button>
+        <button class="tab-btn" data-tab="mocks" type="button">📝 모의고사</button>
+        <button class="tab-btn" data-tab="attendance" type="button">📅 출석부</button>
+      </nav>
+    </header>
+
+    <!-- 데모 모드 안내 배너 -->
+    <div id="demoBanner" class="demo-banner hidden">
+      <span>🧪 <strong>데모 모드</strong>로 실행 중입니다 (브라우저 로컬 저장). <code>js/config.js</code>에 Apps Script 웹 앱 URL을 입력하면 구글 시트와 실시간 공유됩니다.</span>
+    </div>
+
+    <main class="main-content">
+      <!-- 탭 1: 대시보드 -->
+      <section id="tab-dashboard" class="tab-panel active">
+        <!-- 요약 KPI 카드 -->
+        <div class="kpi-grid">
+          <article class="card kpi-card">
+            <div class="kpi-label">오늘 인증 완료</div>
+            <div class="kpi-value" id="kpiTodayCount">0 / 0명</div>
+            <div class="kpi-sub" id="kpiTodayDate">-</div>
+          </article>
+          <article class="card kpi-card">
+            <div class="kpi-label">이번 주 팀 총 공부시간</div>
+            <div class="kpi-value" id="kpiWeekHours">0시간</div>
+            <div class="kpi-sub" id="kpiDailyGoalSub">일일 목표 120분 기준</div>
+          </article>
+          <article class="card kpi-card">
+            <div class="kpi-label">최근 팀 최고 모의고사</div>
+            <div class="kpi-value" id="kpiTopMock">-</div>
+            <div class="kpi-sub" id="kpiTopMockHolder">기록 대기 중</div>
+          </article>
+          <article class="card kpi-card">
+            <div class="kpi-label">이번 주 공부왕 👑</div>
+            <div class="kpi-value" id="kpiLeaderName">-</div>
+            <div class="kpi-sub" id="kpiLeaderTime">-</div>
+          </article>
+        </div>
+
+        <!-- 오늘의 인증 현황 -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2>오늘의 스터디 현황</h2>
+            <button id="quickCheckinBtn" class="btn btn-primary btn-sm" type="button">+ 내 기록 올리기</button>
+          </div>
+          <div id="todayCardsGrid" class="member-cards-grid"></div>
+        </section>
+
+        <!-- 차트 영역 -->
+        <div class="charts-grid">
+          <article class="card chart-card">
+            <div class="card-header">
+              <h3>최근 7일 멤버별 공부 시간 (시간)</h3>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="studyTimeChart"></canvas>
+            </div>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card-header">
+              <h3>모의고사 총점 변화 추이</h3>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="mockScoreChart"></canvas>
+            </div>
+          </article>
+        </div>
+
+        <!-- 누적 랭킹 보드 -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2>누적 랭킹 & 연속 출석</h2>
+          </div>
+          <div class="card table-card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>순위</th>
+                    <th>이름</th>
+                    <th>누적 공부시간</th>
+                    <th>최근 7일</th>
+                    <th>연속 출석</th>
+                    <th>최근 모의고사 / 목표</th>
+                  </tr>
+                </thead>
+                <tbody id="leaderboardBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 탭 2: 오늘 기록하기 -->
+      <section id="tab-checkin" class="tab-panel">
+        <div class="form-layout">
+          <article class="card form-card">
+            <div class="card-header">
+              <h2>오늘 공부 기록하기</h2>
+              <p class="card-desc">아이패드에서 탭 몇 번으로 빠르게 오늘의 공부량을 저장하세요.</p>
+            </div>
+
+            <form id="dailyLogForm" class="stack-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="logDate">날짜</label>
+                  <input id="logDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label>작성자</label>
+                  <div id="logAuthorDisplay" class="readonly-pill">로그인 필요</div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="studyMinutes">공부 시간 (분) <span id="studyHoursPreview" class="muted-inline"></span></label>
+                <div class="quick-chips">
+                  <button type="button" class="chip-btn" data-add-min="30">+30분</button>
+                  <button type="button" class="chip-btn" data-add-min="60">+1시간</button>
+                  <button type="button" class="chip-btn" data-add-min="120">+2시간</button>
+                  <button type="button" class="chip-btn chip-reset" data-reset-min="true">초기화</button>
+                </div>
+                <input id="studyMinutes" type="number" min="0" max="1440" step="5" value="0" required />
+              </div>
+
+              <div class="form-group">
+                <label class="toggle-row" for="vocabDone">
+                  <span>
+                    <strong>오늘의 단어 암기 완료</strong>
+                    <small class="block-hint">데이별 영단어 암기/테스트 완료 시 체크</small>
+                  </span>
+                  <input id="vocabDone" type="checkbox" class="toggle-switch" />
+                </label>
+              </div>
+
+              <div class="stepper-grid">
+                <div class="stepper-box">
+                  <label for="lcSets">LC 세트</label>
+                  <div class="stepper-control">
+                    <button type="button" class="stepper-btn" data-step-target="lcSets" data-step="-1">−</button>
+                    <input id="lcSets" type="number" min="0" max="20" value="0" />
+                    <button type="button" class="stepper-btn" data-step-target="lcSets" data-step="1">+</button>
+                  </div>
+                </div>
+                <div class="stepper-box">
+                  <label for="rcSets">RC 세트</label>
+                  <div class="stepper-control">
+                    <button type="button" class="stepper-btn" data-step-target="rcSets" data-step="-1">−</button>
+                    <input id="rcSets" type="number" min="0" max="20" value="0" />
+                    <button type="button" class="stepper-btn" data-step-target="rcSets" data-step="1">+</button>
+                  </div>
+                </div>
+                <div class="stepper-box">
+                  <label for="part5Count">Part 5 문제 수</label>
+                  <div class="stepper-control">
+                    <button type="button" class="stepper-btn" data-step-target="part5Count" data-step="-10">−10</button>
+                    <input id="part5Count" type="number" min="0" max="500" value="0" />
+                    <button type="button" class="stepper-btn" data-step-target="part5Count" data-step="10">+10</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="logMemo">한 줄 회고 / 인증 메모</label>
+                <textarea id="logMemo" rows="3" maxlength="300" placeholder="예: 해커스 1000제 1회 LC 오답 정리 완료, Part 5 시제 문제 30개 품!"></textarea>
+              </div>
+
+              <button id="saveLogBtn" type="submit" class="btn btn-primary btn-lg btn-block">
+                구글 시트에 기록 저장하기
+              </button>
+            </form>
+          </article>
+
+          <!-- 최근 내 기록 -->
+          <article class="card side-card">
+            <div class="card-header">
+              <h3>최근 팀 활동 피드</h3>
+            </div>
+            <div id="recentFeedList" class="feed-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 탭 3: 모의고사 -->
+      <section id="tab-mocks" class="tab-panel">
+        <div class="form-layout">
+          <article class="card form-card">
+            <div class="card-header">
+              <h2>모의고사 점수 기록</h2>
+              <p class="card-desc">실전 모의고사 또는 정기 토익 점수를 기록해 성장 곡선을 확인하세요.</p>
+            </div>
+
+            <form id="mockExamForm" class="stack-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="mockDate">응시일</label>
+                  <input id="mockDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="mockTitle">회차 / 교재명</label>
+                  <input id="mockTitle" type="text" maxlength="80" placeholder="예: ETS 실전 1회" required />
+                </div>
+              </div>
+
+              <div class="score-inputs-row">
+                <div class="form-group">
+                  <label for="lcScore">LC 점수 (0~495)</label>
+                  <input id="lcScore" type="number" min="0" max="495" step="5" value="400" required />
+                </div>
+                <div class="form-group">
+                  <label for="rcScore">RC 점수 (0~495)</label>
+                  <input id="rcScore" type="number" min="0" max="495" step="5" value="350" required />
+                </div>
+                <div class="total-score-box">
+                  <span>총점</span>
+                  <strong id="totalScorePreview">750</strong>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="mockMemo">오답 포인트 / 메모</label>
+                <textarea id="mockMemo" rows="2" maxlength="300" placeholder="예: Part 7 시간 부족으로 마지막 5문제 못 품"></textarea>
+              </div>
+
+              <button id="saveMockBtn" type="submit" class="btn btn-primary btn-lg btn-block">
+                모의고사 점수 등록
+              </button>
+            </form>
+          </article>
+
+          <article class="card side-card">
+            <div class="card-header">
+              <h3>목표 점수 달성 현황</h3>
+            </div>
+            <div id="targetProgressList" class="progress-list"></div>
+          </article>
+        </div>
+
+        <section class="section-block">
+          <div class="section-header">
+            <h2>전체 모의고사 기록</h2>
+            <select id="mockFilterMember" class="select-input" aria-label="멤버 필터">
+              <option value="all">전체 멤버</option>
+            </select>
+          </div>
+          <div class="card table-card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>날짜</th>
+                    <th>이름</th>
+                    <th>회차 / 교재</th>
+                    <th>LC</th>
+                    <th>RC</th>
+                    <th>총점</th>
+                    <th>메모</th>
+                    <th>관리</th>
+                  </tr>
+                </thead>
+                <tbody id="mockTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 탭 4: 출석부 -->
+      <section id="tab-attendance" class="tab-panel">
+        <article class="card">
+          <div class="card-header attendance-header">
+            <div>
+              <h2>최근 14일 출석 현황</h2>
+              <p class="card-desc">목표 시간 달성 여부를 한눈에 비교해 보세요. (주간 벌금/보상 정산에도 활용 가능)</p>
+            </div>
+            <div class="legend-group">
+              <span class="legend-item"><i class="cell-dot dot-goal"></i>목표 달성</span>
+              <span class="legend-item"><i class="cell-dot dot-partial"></i>부분 공부</span>
+              <span class="legend-item"><i class="cell-dot dot-none"></i>미기록</span>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="attendance-table" id="attendanceTable"></table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- 프로필 선택 / 신규 등록 모달 -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="authModalTitle">내 스터디 아이디 설정</h2>
+        <button id="closeAuthModal" class="btn btn-icon" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button id="authTabExisting" class="modal-tab active" type="button">기존 멤버 선택</button>
+        <button id="authTabRegister" class="modal-tab" type="button">새로 등록하기</button>
+      </div>
+
+      <!-- 기존 멤버 선택 폼 -->
+      <form id="loginForm" class="stack-form">
+        <div class="form-group">
+          <label for="existingMemberSelect">내 이름 선택</label>
+          <select id="existingMemberSelect" required></select>
+        </div>
+        <div class="form-group">
+          <label for="loginPin">4자리 PIN 번호</label>
+          <input id="loginPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="숫자 4자리" required />
+        </div>
+        <p class="form-hint">한 번 인증하면 이 기기(아이패드/노트북)에 자동 기억됩니다.</p>
+        <button type="submit" class="btn btn-primary btn-block">이 아이디로 시작하기</button>
+      </form>
+
+      <!-- 신규 등록 폼 -->
+      <form id="registerForm" class="stack-form hidden">
+        <div class="form-group" id="roomCodeGroup">
+          <label for="regRoomCode">스터디 입장 코드</label>
+          <input id="regRoomCode" type="text" placeholder="방장에게 받은 코드 입력" />
+        </div>
+        <div class="form-group">
+          <label for="regName">닉네임 (이름)</label>
+          <input id="regName" type="text" maxlength="15" placeholder="예: 민수" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="regPin">4자리 PIN 설정</label>
+            <input id="regPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="숫자 4자리" required />
+          </div>
+          <div class="form-group">
+            <label for="regTarget">목표 점수</label>
+            <input id="regTarget" type="number" min="200" max="990" step="5" value="850" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">등록하고 시작하기</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- 로딩 오버레이 -->
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner"></div>
+  </div>
+</body>
+</html>
