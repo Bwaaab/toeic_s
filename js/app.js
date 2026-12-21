@@ -69,7 +69,7 @@ function loadSavedAuth() {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.member_id && parsed.pin) {
+      if (parsed && parsed.member_id && parsed.pin && parsed.inviteCode) {
         state.currentUser = parsed;
       }
     }
@@ -78,9 +78,36 @@ function loadSavedAuth() {
   }
 }
 
-function saveAuth(member_id, pin) {
-  state.currentUser = { member_id, pin };
+function saveAuth(member_id, pin, inviteCode) {
+  state.currentUser = {
+    member_id,
+    pin,
+    inviteCode: inviteCode || (state.currentUser ? state.currentUser.inviteCode : ''),
+  };
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state.currentUser));
+}
+
+function clearAuth() {
+  state.currentUser = null;
+  localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+
+function showInviteGate() {
+  document.getElementById('inviteGate').classList.remove('hidden');
+  document.getElementById('appShell').classList.add('hidden');
+}
+
+function showAppShell() {
+  document.getElementById('inviteGate').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('hidden');
+}
+
+function switchGateTab(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('gateTabLogin').classList.toggle('active', isLogin);
+  document.getElementById('gateTabRegister').classList.toggle('active', !isLogin);
+  document.getElementById('gateLoginForm').classList.toggle('hidden', !isLogin);
+  document.getElementById('gateRegisterForm').classList.toggle('hidden', isLogin);
 }
 
 function showToast(message, isError = false) {
@@ -751,9 +778,13 @@ function renderAll() {
 }
 
 async function refreshData(silent = false) {
+  if (!state.currentUser || !state.currentUser.inviteCode) {
+    showInviteGate();
+    return false;
+  }
   if (!silent) setLoading(true);
   try {
-    const data = await fetchAllData();
+    const data = await fetchAllData(state.currentUser.inviteCode);
     state.members = data.members || [];
     state.dailyLogs = data.dailyLogs || [];
     state.mockExams = data.mockExams || [];
@@ -761,14 +792,21 @@ async function refreshData(silent = false) {
     state.requireRoomCode =
       typeof data.requireRoomCode === 'boolean' ? data.requireRoomCode : CONFIG.REQUIRE_ROOM_CODE;
 
-    if (state.currentUser && !getMemberById(state.currentUser.member_id)) {
-      state.currentUser = null;
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+    if (!getMemberById(state.currentUser.member_id)) {
+      clearAuth();
+      showInviteGate();
+      showToast('저장된 모험가 정보를 찾을 수 없습니다. 초대권으로 다시 입장해 주세요.', true);
+      return false;
     }
 
+    showAppShell();
     renderAll();
+    return true;
   } catch (err) {
-    showToast(err.message || '데이터를 불러오지 못했습니다.', true);
+    clearAuth();
+    showInviteGate();
+    showToast(err.message || '초대장 인증에 실패했습니다. 다시 입장해 주세요.', true);
+    return false;
   } finally {
     if (!silent) setLoading(false);
   }
@@ -790,6 +828,74 @@ function bindEvents() {
   });
 
   document.getElementById('profileBtn').addEventListener('click', () => openAuthModal());
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    if (!window.confirm('초대권 화면으로 나가시겠습니까?')) return;
+    clearAuth();
+    state.members = [];
+    state.dailyLogs = [];
+    state.mockExams = [];
+    state.messages = [];
+    showInviteGate();
+    showToast('초대권 화면으로 이동했습니다.');
+  });
+
+  // 초대권 게이트 탭 전환
+  document.getElementById('gateTabLogin').addEventListener('click', () => switchGateTab('login'));
+  document.getElementById('gateTabRegister').addEventListener('click', () => switchGateTab('register'));
+
+  // 초대권 게이트: 기존 모험가 입장
+  document.getElementById('gateLoginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inviteCode = document.getElementById('gateLoginInvite').value.trim();
+    const name = document.getElementById('gateLoginName').value.trim();
+    const pin = document.getElementById('gateLoginPin').value.trim();
+
+    setLoading(true);
+    try {
+      const res = await postAction({ action: 'loginByName', inviteCode, name, pin });
+      saveAuth(res.member.member_id, pin, inviteCode);
+      document.getElementById('gateLoginPin').value = '';
+      const ok = await refreshData(true);
+      if (ok) {
+        showToast(`🚪 ${res.member.name}님, 별빛 길드에 입장했습니다!`);
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  // 초대권 게이트: 초대권 첫 등록
+  document.getElementById('gateRegisterForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inviteCode = document.getElementById('gateRegInvite').value.trim();
+    const name = document.getElementById('gateRegName').value.trim();
+    const pin = document.getElementById('gateRegPin').value.trim();
+    const targetScore = Number(document.getElementById('gateRegTarget').value) || 850;
+
+    setLoading(true);
+    try {
+      const res = await postAction({
+        action: 'register',
+        inviteCode,
+        roomCode: inviteCode,
+        name,
+        pin,
+        targetScore,
+      });
+      saveAuth(res.member.member_id, pin, inviteCode);
+      document.getElementById('gateRegPin').value = '';
+      const ok = await refreshData(true);
+      if (ok) {
+        showToast(`✨ ${res.member.name}님이 별빛 길드에 합류했습니다!`);
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      setLoading(false);
+    }
+  });
   document.getElementById('closeAuthModal').addEventListener('click', closeAuthModal);
   document.getElementById('authModal').addEventListener('click', (e) => {
     if (e.target.id === 'authModal') closeAuthModal();
@@ -878,7 +984,7 @@ function bindEvents() {
     }
   });
 
-  // 신규 모험가 가입
+  // 신규 모험가 가입 (모달)
   document.getElementById('registerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const roomCode = document.getElementById('regRoomCode').value.trim();
@@ -890,12 +996,13 @@ function bindEvents() {
     try {
       const res = await postAction({
         action: 'register',
+        inviteCode: roomCode,
         roomCode,
         name,
         pin,
         targetScore,
       });
-      saveAuth(res.member.member_id, pin);
+      saveAuth(res.member.member_id, pin, roomCode);
       closeAuthModal();
       await refreshData(true);
       showToast(`✨ ${res.member.name}님이 별빛 길드에 합류했습니다!`);
@@ -1046,11 +1153,18 @@ async function init() {
   const today = getTodayStr();
   document.getElementById('logDate').value = today;
   document.getElementById('mockDate').value = today;
+  document.getElementById('gateTitle').textContent = CONFIG.STUDY_TITLE;
+  document.title = CONFIG.STUDY_TITLE;
   updateHoursPreview();
   updateTotalScorePreview();
   loadSavedAuth();
   bindEvents();
-  await refreshData();
+
+  if (state.currentUser && state.currentUser.inviteCode) {
+    await refreshData();
+  } else {
+    showInviteGate();
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);

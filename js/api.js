@@ -79,8 +79,11 @@ export function isDemoMode() {
   return !CONFIG.APPS_SCRIPT_URL || !CONFIG.APPS_SCRIPT_URL.trim();
 }
 
-export async function fetchAllData() {
+export async function fetchAllData(inviteCode = '') {
   if (isDemoMode()) {
+    if (CONFIG.REQUIRE_ROOM_CODE && String(inviteCode || '').trim() !== CONFIG.DEMO_ROOM_CODE) {
+      throw new Error(`유효한 초대장 ID가 필요합니다. (데모 ID: ${CONFIG.DEMO_ROOM_CODE})`);
+    }
     const db = loadDemoDb();
     return {
       ok: true,
@@ -93,7 +96,11 @@ export async function fetchAllData() {
     };
   }
 
-  const url = `${CONFIG.APPS_SCRIPT_URL}?t=${Date.now()}`;
+  const params = new URLSearchParams({
+    invite: String(inviteCode || '').trim(),
+    t: String(Date.now()),
+  });
+  const url = `${CONFIG.APPS_SCRIPT_URL}?${params.toString()}`;
   const res = await fetch(url, { method: 'GET', redirect: 'follow' });
   if (!res.ok) {
     throw new Error(`서버 응답 오류 (${res.status})`);
@@ -141,15 +148,16 @@ function handleDemoPost(payload) {
   };
 
   if (action === 'register') {
-    if (CONFIG.REQUIRE_ROOM_CODE && String(payload.roomCode || '').trim() !== CONFIG.DEMO_ROOM_CODE) {
-      throw new Error(`스터디 입장 코드가 올바르지 않습니다. (데모 코드: ${CONFIG.DEMO_ROOM_CODE})`);
+    const code = String(payload.inviteCode || payload.roomCode || '').trim();
+    if (CONFIG.REQUIRE_ROOM_CODE && code !== CONFIG.DEMO_ROOM_CODE) {
+      throw new Error(`초대장 ID가 올바르지 않습니다. (데모 ID: ${CONFIG.DEMO_ROOM_CODE})`);
     }
     const name = String(payload.name || '').trim();
     const pin = String(payload.pin || '').trim();
     if (!name) throw new Error('닉네임을 입력해 주세요.');
     if (!/^\d{4}$/.test(pin)) throw new Error('PIN은 숫자 4자리로 입력해 주세요.');
     if (db.members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
-      throw new Error('이미 사용 중인 닉네임입니다.');
+      throw new Error('이미 등록된 닉네임입니다. [기존 모험가 입장] 탭을 이용해 주세요.');
     }
     const member = {
       member_id: 'M_' + Date.now(),
@@ -162,6 +170,20 @@ function handleDemoPost(payload) {
     db.members.push(member);
     saveDemoDb(db);
     const { pin: _pin, ...publicMember } = member;
+    return { ok: true, member: publicMember };
+  }
+
+  if (action === 'loginByName') {
+    const code = String(payload.inviteCode || payload.roomCode || '').trim();
+    if (CONFIG.REQUIRE_ROOM_CODE && code !== CONFIG.DEMO_ROOM_CODE) {
+      throw new Error(`초대장 ID가 올바르지 않습니다. (데모 ID: ${CONFIG.DEMO_ROOM_CODE})`);
+    }
+    const name = String(payload.name || '').trim();
+    const pin = String(payload.pin || '').trim();
+    const m = db.members.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!m) throw new Error('등록되지 않은 닉네임입니다. 처음이라면 [초대권 첫 등록]을 선택해 주세요.');
+    if (String(m.pin) !== pin) throw new Error('4자리 PIN 번호가 일치하지 않습니다.');
+    const { pin: _pin, ...publicMember } = m;
     return { ok: true, member: publicMember };
   }
 

@@ -74,6 +74,70 @@ body {
   display: none !important;
 }
 
+/* 길드 입장 초대권 게이트 */
+.invite-gate {
+  position: relative;
+  z-index: 20;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.invite-ticket {
+  width: 100%;
+  max-width: 460px;
+  padding: 26px 24px;
+  border-color: rgba(250, 204, 21, 0.55);
+  background: linear-gradient(180deg, #16223d 0%, #10182b 100%);
+  box-shadow:
+    0 6px 0 #050811,
+    0 0 32px rgba(250, 204, 21, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ticket-header {
+  text-align: center;
+}
+
+.ticket-seal {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  box-shadow: 0 3px 0 #070b14;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+}
+
+.ticket-eyebrow {
+  font-size: 0.78rem;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+
+.ticket-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 400;
+  color: #f8fafc;
+}
+
+.ticket-desc {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.ticket-divider {
+  margin: 18px 0;
+  border-top: 2px dashed rgba(75, 99, 150, 0.65);
+}
+
 .app-shell {
   position: relative;
   z-index: 1;

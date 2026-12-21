@@ -24,7 +24,69 @@
 <body>
   <div class="starfield" aria-hidden="true"></div>
 
-  <div class="app-shell">
+  <!-- 길드 입장 초대권 게이트 (인증 전 메인 화면 차단) -->
+  <section id="inviteGate" class="invite-gate" aria-label="길드 입장 초대권">
+    <div class="invite-ticket rpg-box">
+      <div class="ticket-header">
+        <div class="ticket-seal" aria-hidden="true">✉️</div>
+        <div class="ticket-eyebrow pixel-font">GUILD INVITATION TICKET</div>
+        <h1 id="gateTitle" class="ticket-title pixel-font">겨울방학 토익 끝장 스터디</h1>
+        <p class="ticket-desc">초대장 ID와 본인 닉네임을 입력해야 길드 광장에 입장할 수 있습니다.</p>
+      </div>
+
+      <div class="ticket-divider" aria-hidden="true"></div>
+
+      <div class="modal-tabs">
+        <button id="gateTabLogin" class="modal-tab active" type="button">기존 모험가 입장</button>
+        <button id="gateTabRegister" class="modal-tab" type="button">초대권 첫 등록</button>
+      </div>
+
+      <!-- 기존 모험가 입장 폼 -->
+      <form id="gateLoginForm" class="stack-form">
+        <div class="form-group">
+          <label for="gateLoginInvite">🎫 초대장 ID</label>
+          <input id="gateLoginInvite" type="text" autocomplete="off" placeholder="방장에게 받은 초대장 ID 입력" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="gateLoginName">🧙 본인 닉네임</label>
+            <input id="gateLoginName" type="text" maxlength="15" placeholder="등록한 닉네임" required />
+          </div>
+          <div class="form-group">
+            <label for="gateLoginPin">🔑 4자리 PIN</label>
+            <input id="gateLoginPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="숫자 4자리" required />
+          </div>
+        </div>
+        <p class="form-hint">한 번 입장하면 이 기기에 자동 기억되어 다음부터는 바로 열립니다.</p>
+        <button type="submit" class="btn btn-gold btn-lg btn-block pixel-font">🚪 초대권 제시하고 입장</button>
+      </form>
+
+      <!-- 초대권 첫 등록 폼 -->
+      <form id="gateRegisterForm" class="stack-form hidden">
+        <div class="form-group">
+          <label for="gateRegInvite">🎫 초대장 ID</label>
+          <input id="gateRegInvite" type="text" autocomplete="off" placeholder="방장에게 받은 초대장 ID 입력" required />
+        </div>
+        <div class="form-group">
+          <label for="gateRegName">🧙 사용할 닉네임</label>
+          <input id="gateRegName" type="text" maxlength="15" placeholder="예: 민수" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="gateRegPin">🔑 4자리 PIN 설정</label>
+            <input id="gateRegPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="숫자 4자리" required />
+          </div>
+          <div class="form-group">
+            <label for="gateRegTarget">🎯 목표 점수</label>
+            <input id="gateRegTarget" type="number" min="200" max="990" step="5" value="850" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block pixel-font">✨ 길드 합류 & 입장하기</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell hidden">
     <!-- 상단 헤더 -->
     <header class="top-header">
       <div class="header-inner">
@@ -46,6 +108,9 @@
           <button id="profileBtn" class="btn btn-profile" type="button">
             <span id="profileDot" class="avatar-dot"></span>
             <span id="profileName" class="pixel-font">로그인 / 등록</span>
+          </button>
+          <button id="logoutBtn" class="btn btn-icon" type="button" title="초대권 화면으로 나가기 (로그아웃)" aria-label="로그아웃">
+            🚪
           </button>
         </div>
       </div>

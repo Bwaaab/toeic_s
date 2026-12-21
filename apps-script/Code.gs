@@ -13,8 +13,17 @@
 
 const SPREADSHEET_ID = '1wUc1J5rMKtyUu9GhkfzEN_aI2iQPgC9BGivoVlP-VGE';
 
-// 스터디 입장 코드 (외부인 무작위 가입 방지용, 빈 문자열 ''로 두면 비활성화)
-const ROOM_CODE = 'toeic2026';
+// 스터디 초대장 ID 목록 (공용 1개만 쓰거나, 친구별 개별 초대장 ID를 여러 개 넣을 수 있습니다)
+// 예: const INVITE_CODES = ['toeic2026']; 또는 ['INV-A101', 'INV-B202', 'INV-C303'];
+const INVITE_CODES = ['toeic2026'];
+
+function isValidInviteCode_(code) {
+  if (!INVITE_CODES || INVITE_CODES.length === 0) return true;
+  const trimmed = String(code || '').trim();
+  return INVITE_CODES.some(function (allowed) {
+    return String(allowed).trim() === trimmed;
+  });
+}
 
 const TIMEZONE = 'Asia/Seoul';
 
@@ -146,8 +155,13 @@ function readSheetObjects_(ss, sheetName) {
   return rows;
 }
 
-function doGet() {
+function doGet(e) {
   try {
+    const inviteCode = e && e.parameter ? e.parameter.invite : '';
+    if (!isValidInviteCode_(inviteCode)) {
+      return jsonResponse_({ ok: false, error: '유효한 초대장 ID가 필요합니다.' });
+    }
+
     const ss = ensureSheets_();
 
     const members = readSheetObjects_(ss, 'Members').map(function (m) {
@@ -201,7 +215,7 @@ function doGet() {
 
     return jsonResponse_({
       ok: true,
-      requireRoomCode: Boolean(ROOM_CODE),
+      requireRoomCode: INVITE_CODES.length > 0,
       members: members,
       dailyLogs: dailyLogs,
       mockExams: mockExams,
@@ -238,8 +252,9 @@ function doPost(e) {
     const nowIso = Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd'T'HH:mm:ssXXX");
 
     if (action === 'register') {
-      if (ROOM_CODE && String(payload.roomCode || '').trim() !== ROOM_CODE) {
-        return jsonResponse_({ ok: false, error: '스터디 입장 코드가 올바르지 않습니다.' });
+      const inviteCode = payload.inviteCode || payload.roomCode || '';
+      if (!isValidInviteCode_(inviteCode)) {
+        return jsonResponse_({ ok: false, error: '초대장 ID가 올바르지 않습니다.' });
       }
       const name = String(payload.name || '').trim();
       const pin = String(payload.pin || '').trim();
@@ -257,7 +272,7 @@ function doPost(e) {
         return String(m.name).trim().toLowerCase() === name.toLowerCase();
       });
       if (dup) {
-        return jsonResponse_({ ok: false, error: '이미 사용 중인 닉네임입니다. 기존 멤버에서 선택해 주세요.' });
+        return jsonResponse_({ ok: false, error: '이미 등록된 닉네임입니다. [기존 모험가 입장] 탭을 이용해 주세요.' });
       }
 
       const memberId = 'M' + Utilities.formatDate(new Date(), TIMEZONE, 'yyyyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
@@ -274,6 +289,35 @@ function doPost(e) {
           target_score: targetScore,
           color: color,
           joined_at: nowIso,
+        },
+      });
+    }
+
+    if (action === 'loginByName') {
+      const inviteCode = payload.inviteCode || payload.roomCode || '';
+      if (!isValidInviteCode_(inviteCode)) {
+        return jsonResponse_({ ok: false, error: '초대장 ID가 올바르지 않습니다.' });
+      }
+      const name = String(payload.name || '').trim();
+      const pin = String(payload.pin || '').trim();
+      const members = readSheetObjects_(ss, 'Members');
+      const found = members.find(function (m) {
+        return String(m.name).trim().toLowerCase() === name.toLowerCase();
+      });
+      if (!found) {
+        return jsonResponse_({ ok: false, error: '등록되지 않은 닉네임입니다. 처음이라면 [초대권 첫 등록]을 선택해 주세요.' });
+      }
+      if (String(found.pin).trim() !== pin) {
+        return jsonResponse_({ ok: false, error: '4자리 PIN 번호가 일치하지 않습니다.' });
+      }
+      return jsonResponse_({
+        ok: true,
+        member: {
+          member_id: String(found.member_id),
+          name: String(found.name),
+          target_score: Number(found.target_score) || 850,
+          color: String(found.color || '#4F46E5'),
+          joined_at: formatTimestampValue_(found.joined_at),
         },
       });
     }
