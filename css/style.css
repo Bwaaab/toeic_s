@@ -475,7 +475,7 @@ body {
 
 .avatar-preview-box img,
 .avatar-pixel img,
-.avatar-mini-img {
+.avatar-mini img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -562,6 +562,57 @@ body {
   font-size: 0.88rem;
 }
 
+.msg-feed-box {
+  background: #0c1324;
+  border: 1.5px solid #2b3e66;
+  border-radius: 5px;
+  padding: 10px;
+  margin-bottom: 10px;
+  min-height: 132px;
+  max-height: 185px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.msg-feed-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(46, 63, 99, 0.45);
+  font-size: 0.87rem;
+}
+
+.msg-feed-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.msg-feed-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msg-feed-body {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.msg-feed-author {
+  font-size: 0.82rem;
+  margin-right: 6px;
+}
+
+.msg-feed-text {
+  color: #f1f5f9;
+}
+
 .shoutbox-form {
   display: flex;
   gap: 8px;
@@ -569,6 +620,9 @@ body {
 
 .shoutbox-form input {
   flex: 1;
+  min-height: 38px;
+  padding: 8px 11px;
+  font-size: 0.9rem;
 }
 
 .msg-history {

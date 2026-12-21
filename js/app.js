@@ -290,53 +290,42 @@ function updateProfileUI(profiles) {
 }
 
 function renderShoutbox() {
-  const latestBox = document.getElementById('latestMessageBox');
-  const historyBox = document.getElementById('messageHistoryList');
-  const toggleBtn = document.getElementById('toggleMsgHistoryBtn');
+  const feedBox = document.getElementById('messageFeedBox');
+  const countBadge = document.getElementById('msgCountBadge');
   const currentId = state.currentUser ? state.currentUser.member_id : null;
 
   const sorted = [...state.messages].sort((a, b) =>
     (b.created_at || b.date || '').localeCompare(a.created_at || a.date || '')
   );
 
+  countBadge.textContent = String(sorted.length);
+
   if (sorted.length === 0) {
-    latestBox.innerHTML = `<span class="dialogue-empty">아직 길드 전광판에 메시지가 없어요. 첫 응원 한 마디를 남겨보세요!</span>`;
-    historyBox.innerHTML = '';
-    toggleBtn.textContent = '최근 대화 (0)';
+    feedBox.innerHTML = `<span class="dialogue-empty">첫 메시지를 남겨보세요.</span>`;
     return;
   }
 
-  const latest = sorted[0];
-  const latestAuthor = getMemberById(latest.member_id);
-  const latestName = latestAuthor ? latestAuthor.name : '길드원';
-
-  latestBox.innerHTML = `
-    <div class="dialogue-main">
-      <strong class="dialogue-speaker pixel-font">[${escapeHtml(latestName)}]</strong>
-      <span class="dialogue-text">${escapeHtml(latest.content)}</span>
-    </div>
-    <span class="dialogue-time">${escapeHtml(latest.date || '')}</span>
-  `;
-
-  toggleBtn.textContent = state.showMsgHistory
-    ? `접기 (${sorted.length})`
-    : `최근 대화 (${sorted.length})`;
-  historyBox.classList.toggle('hidden', !state.showMsgHistory);
-
-  historyBox.innerHTML = sorted
-    .slice(0, 12)
+  feedBox.innerHTML = sorted
+    .slice(0, 15)
     .map((msg) => {
-      const author = getMemberById(msg.member_id);
+      const authorIdx = state.members.findIndex((m) => m.member_id === msg.member_id);
+      const author = authorIdx >= 0 ? state.members[authorIdx] : null;
       const isMine = currentId && msg.member_id === currentId;
+      const dateShort = msg.date ? msg.date.slice(5).replace('-', '/') : '';
       return `
-        <div class="msg-row">
-          <div>
-            <strong class="pixel-font" style="color:${escapeHtml(author ? author.color : '#38BDF8')}">[${escapeHtml(author ? author.name : '길드원')}]</strong>
-            <span style="margin-left:6px;">${escapeHtml(msg.content)}</span>
+        <div class="msg-feed-item">
+          <div class="msg-feed-left">
+            <div class="avatar-mini" style="width:24px; height:24px; font-size:0.75rem; background:${escapeHtml(author ? author.color : '#334155')}">
+              ${renderAvatarHtml(author, '🧙')}
+            </div>
+            <div class="msg-feed-body">
+              <strong class="msg-feed-author pixel-font" style="color:${escapeHtml(author ? author.color : '#38BDF8')}">${escapeHtml(author ? author.name : '길드원')}</strong>
+              <span class="msg-feed-text">${escapeHtml(msg.content)}</span>
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-            <span class="dialogue-time">${escapeHtml(msg.date || '')}</span>
-            ${isMine ? `<button type="button" class="btn btn-danger-ghost" data-delete-msg="${escapeHtml(msg.msg_id)}">삭제</button>` : ''}
+          <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+            <span class="dialogue-time">${escapeHtml(dateShort)}</span>
+            ${isMine ? `<button type="button" class="btn btn-danger-ghost" style="padding:2px 5px; min-height:24px;" data-delete-msg="${escapeHtml(msg.msg_id)}">✕</button>` : ''}
           </div>
         </div>
       `;
@@ -346,7 +335,7 @@ function renderShoutbox() {
 
 function renderDailyQuestBoard(profiles) {
   const listEl = document.getElementById('dailyQuestList');
-  const ownerSub = document.getElementById('questOwnerSub');
+  const progressBadge = document.getElementById('questProgressBadge');
   const allClearBadge = document.getElementById('questAllClearBadge');
 
   const currentMember = getCurrentMember();
@@ -358,12 +347,7 @@ function renderDailyQuestBoard(profiles) {
     ? profile.todayQuest
     : evaluateDailyQuests(null, CONFIG.DAILY_GOAL_MINUTES);
 
-  if (currentMember) {
-    ownerSub.textContent = `${currentMember.name}님의 오늘 진행도 (${evalResult.completedCount}/${evalResult.totalCount}) · 올클리어 보너스 +50 EXP`;
-  } else {
-    ownerSub.textContent = '로그인하면 내 일일 퀘스트 진행도가 자동 반영됩니다.';
-  }
-
+  progressBadge.textContent = `${evalResult.completedCount}/${evalResult.totalCount}`;
   allClearBadge.classList.toggle('hidden', !evalResult.allClear);
 
   listEl.innerHTML = evalResult.quests
@@ -378,7 +362,7 @@ function renderDailyQuestBoard(profiles) {
           </div>
         </div>
         <span class="quest-status pixel-font ${q.done ? 'done' : 'todo'}">
-          ${q.done ? 'CLEAR!' : `+${q.rewardExp} EXP`}
+          ${q.done ? 'CLEAR' : `+${q.rewardExp}`}
         </span>
       </div>
     `
@@ -458,7 +442,7 @@ function renderDashboard(profiles) {
             </div>
             ${todayLog.memo ? `<p class="member-memo">${escapeHtml(todayLog.memo)}</p>` : ''}
           `
-          : `<p class="member-empty">아직 오늘 수련 기록이 없습니다.</p>`;
+          : `<p class="member-empty">미기록</p>`;
 
         return `
           <article class="member-card ${isGoal ? 'done-goal' : ''}">
@@ -490,10 +474,7 @@ function renderDashboard(profiles) {
 
             ${detailsHtml}
 
-            <div class="mini-badges-row">
-              <span>뱃지 ${unlockedCount}/${badges.length}</span>
-              ${unlockedIcons || '<span style="font-size:0.75rem;">해금 대기 중</span>'}
-            </div>
+            ${unlockedCount > 0 ? `<div class="mini-badges-row"><span>뱃지 ${unlockedCount}/${badges.length}</span>${unlockedIcons}</div>` : ''}
           </article>
         `;
       })
@@ -639,7 +620,6 @@ function renderBadgesSection(profiles) {
   }
 
   const target = profiles.find((p) => p.member.member_id === select.value) || profiles[0];
-  sub.textContent = `${target.member.name}님의 업적 달성 현황: ${target.unlockedCount} / ${target.badges.length}개 해금`;
 
   grid.innerHTML = target.badges
     .map(
@@ -1005,12 +985,6 @@ function bindEvents() {
     }
   });
 
-  // 길드 전광판 히스토리 토글
-  document.getElementById('toggleMsgHistoryBtn').addEventListener('click', () => {
-    state.showMsgHistory = !state.showMsgHistory;
-    renderShoutbox();
-  });
-
   // 길드 전광판 메시지 전송
   document.getElementById('messageForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1033,7 +1007,7 @@ function bindEvents() {
       });
       input.value = '';
       await refreshData(true);
-      showToast('📢 길드 전광판에 메시지를 띄웠습니다!');
+      showToast('📢 메시지를 전송했습니다.');
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -1042,7 +1016,7 @@ function bindEvents() {
   });
 
   // 길드 전광판 메시지 삭제
-  document.getElementById('messageHistoryList').addEventListener('click', async (e) => {
+  document.getElementById('messageFeedBox').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-delete-msg]');
     if (!btn || !state.currentUser) return;
     if (!window.confirm('이 메시지를 삭제할까요?')) return;

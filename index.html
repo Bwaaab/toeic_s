@@ -157,35 +157,31 @@
 
           <section class="rpg-box shoutbox-panel">
             <div class="shoutbox-top">
-              <div class="shoutbox-label pixel-font">📢 길드 전광판 · 오늘의 한 마디</div>
-              <button id="toggleMsgHistoryBtn" class="btn btn-ghost btn-xs" type="button">최근 대화 (0)</button>
+              <div class="shoutbox-label pixel-font">📢 길드 전광판</div>
+              <span id="msgCountBadge" class="badge badge-neutral">0</span>
             </div>
 
-            <div id="latestMessageBox" class="rpg-dialogue">
-              <span class="dialogue-empty">아직 길드 전광판에 메시지가 없어요. 첫 응원 한 마디를 남겨보세요!</span>
-            </div>
+            <div id="messageFeedBox" class="msg-feed-box"></div>
 
             <form id="messageForm" class="shoutbox-form">
               <input
                 id="messageInput"
                 type="text"
                 maxlength="140"
-                placeholder="친구들에게 응원이나 도발 한 마디 남기기! (최대 140자)"
+                placeholder="한 마디 남기기..."
                 required
               />
-              <button type="submit" class="btn btn-gold pixel-font">전송 ▶</button>
+              <button type="submit" class="btn btn-gold btn-sm pixel-font">전송</button>
             </form>
-
-            <div id="messageHistoryList" class="msg-history hidden"></div>
           </section>
         </div>
 
         <!-- 2단: 일일 퀘스트 보드 (슬림 가로 3칸) -->
         <article class="rpg-box quest-board section-block">
           <div class="card-header-inline">
-            <div>
-              <h2 class="pixel-font">📜 오늘의 일일 퀘스트</h2>
-              <p id="questOwnerSub" class="card-desc">로그인하면 내 일퀘 진행도가 표시됩니다.</p>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h2 class="pixel-font">📜 일일 퀘스트</h2>
+              <span id="questProgressBadge" class="badge badge-primary pixel-font">0/3</span>
             </div>
             <span id="questAllClearBadge" class="clear-stamp pixel-font hidden">ALL CLEAR!</span>
           </div>
@@ -228,8 +224,7 @@
         <div class="form-layout">
           <article class="rpg-box form-card">
             <div class="card-header">
-              <h2 class="pixel-font">⚔️ 오늘의 수련 기록하기</h2>
-              <p class="card-desc">공부 1분 = 1 EXP, 일퀘 3종 올클리어 시 보너스 +250 EXP!</p>
+              <h2 class="pixel-font">⚔️ 오늘 수련 기록</h2>
             </div>
 
             <form id="dailyLogForm" class="stack-form">
@@ -318,8 +313,7 @@
         <div class="form-layout">
           <article class="rpg-box form-card">
             <div class="card-header">
-              <h2 class="pixel-font">📜 모의고사 승급전 기록</h2>
-              <p class="card-desc">모의고사 등록 시 +150 EXP 획득 & 최고 점수로 티어가 자동 승급됩니다.</p>
+              <h2 class="pixel-font">📜 모의고사 기록</h2>
             </div>
 
             <form id="mockExamForm" class="stack-form">
@@ -401,10 +395,7 @@
       <section id="tab-badges" class="tab-panel">
         <article class="rpg-box">
           <div class="card-header attendance-header">
-            <div>
-              <h2 class="pixel-font">🎖️ 별빛 길드 업적 도감</h2>
-              <p id="badgeOwnerSub" class="card-desc">조건을 달성하면 뱃지가 자동으로 빛나며 해금됩니다.</p>
-            </div>
+            <h2 class="pixel-font">🎖️ 업적 도감</h2>
             <select id="badgeMemberSelect" class="select-input" aria-label="업적 조회 멤버"></select>
           </div>
           <div id="badgeGrid" class="badge-grid"></div>
@@ -415,10 +406,7 @@
       <section id="tab-attendance" class="tab-panel">
         <article class="rpg-box">
           <div class="card-header attendance-header">
-            <div>
-              <h2 class="pixel-font">📅 최근 14일 출석부</h2>
-              <p class="card-desc">목표 시간 달성 여부를 한눈에 비교해 보세요.</p>
-            </div>
+            <h2 class="pixel-font">📅 최근 14일 출석부</h2>
             <div class="legend-group">
               <span class="legend-item"><i class="cell-dot dot-goal"></i>목표 달성</span>
               <span class="legend-item"><i class="cell-dot dot-partial"></i>부분 수련</span>

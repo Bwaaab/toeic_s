@@ -76,15 +76,15 @@ export function evaluateDailyQuests(log, dailyGoalMinutes = 120) {
     {
       id: 'q_time',
       icon: '⏱',
-      label: `오늘 ${dailyGoalMinutes}분 이상 공부하기`,
-      progressText: `${mins} / ${dailyGoalMinutes}분`,
+      label: `${dailyGoalMinutes}분 공부`,
+      progressText: `${mins}/${dailyGoalMinutes}분`,
       rewardExp: 100,
       done: mins >= dailyGoalMinutes,
     },
     {
       id: 'q_vocab',
       icon: '📖',
-      label: '오늘의 영단어 암기 완료',
+      label: '영단어 암기',
       progressText: vocab ? '완료' : '미완료',
       rewardExp: 50,
       done: vocab,
@@ -92,7 +92,7 @@ export function evaluateDailyQuests(log, dailyGoalMinutes = 120) {
     {
       id: 'q_practice',
       icon: '⚔️',
-      label: '실전 문제 풀이 (LC/RC 또는 Part 5)',
+      label: '문제 풀이',
       progressText: solved ? '완료' : '미완료',
       rewardExp: 50,
       done: solved,
