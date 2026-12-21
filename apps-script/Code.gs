@@ -43,6 +43,13 @@ const SHEET_SCHEMAS = {
     'memo',
     'created_at',
   ],
+  Messages: [
+    'msg_id',
+    'date',
+    'member_id',
+    'content',
+    'created_at',
+  ],
 };
 
 const MEMBER_COLORS = [
@@ -85,7 +92,7 @@ function setupSheets() {
       sheet.setFrozenRows(1);
     }
   });
-  return '시트 초기 세팅 완료: Members, DailyLogs, MockExams';
+  return '시트 초기 세팅 완료: Members, DailyLogs, MockExams, Messages';
 }
 
 function ensureSheets_() {
@@ -182,12 +189,23 @@ function doGet() {
       };
     });
 
+    const messages = readSheetObjects_(ss, 'Messages').map(function (msg) {
+      return {
+        msg_id: String(msg.msg_id),
+        date: formatDateValue_(msg.date),
+        member_id: String(msg.member_id),
+        content: String(msg.content || ''),
+        created_at: formatTimestampValue_(msg.created_at),
+      };
+    });
+
     return jsonResponse_({
       ok: true,
       requireRoomCode: Boolean(ROOM_CODE),
       members: members,
       dailyLogs: dailyLogs,
       mockExams: mockExams,
+      messages: messages,
       serverTime: Utilities.formatDate(new Date(), TIMEZONE, "yyyy-MM-dd'T'HH:mm:ssXXX"),
     });
   } catch (err) {
@@ -366,6 +384,37 @@ function doPost(e) {
         return jsonResponse_({ ok: false, error: '삭제할 기록을 찾을 수 없거나 권한이 없습니다.' });
       }
       ss.getSheetByName('MockExams').deleteRow(target._rowIndex);
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === 'addMessage') {
+      findAndVerifyMember_(ss, payload.member_id, payload.pin);
+      const content = String(payload.content || '').trim().slice(0, 140);
+      if (!content) {
+        return jsonResponse_({ ok: false, error: '메시지 내용을 입력해 주세요.' });
+      }
+      const dateStr = Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
+      const msgId = 'MSG' + Date.now() + Math.floor(Math.random() * 90 + 10);
+      ss.getSheetByName('Messages').appendRow([
+        msgId,
+        "'" + dateStr,
+        payload.member_id,
+        content,
+        nowIso,
+      ]);
+      return jsonResponse_({ ok: true, msg_id: msgId });
+    }
+
+    if (action === 'deleteMessage') {
+      findAndVerifyMember_(ss, payload.member_id, payload.pin);
+      const msgs = readSheetObjects_(ss, 'Messages');
+      const target = msgs.find(function (x) {
+        return String(x.msg_id) === String(payload.msg_id) && String(x.member_id) === String(payload.member_id);
+      });
+      if (!target) {
+        return jsonResponse_({ ok: false, error: '삭제할 메시지를 찾을 수 없거나 권한이 없습니다.' });
+      }
+      ss.getSheetByName('Messages').deleteRow(target._rowIndex);
       return jsonResponse_({ ok: true });
     }
 

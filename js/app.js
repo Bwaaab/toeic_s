@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { fetchAllData, postAction, isDemoMode } from './api.js';
 import { renderStudyTimeChart, renderMockScoreChart } from './charts.js';
+import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 
@@ -8,8 +9,10 @@ const state = {
   members: [],
   dailyLogs: [],
   mockExams: [],
+  messages: [],
   requireRoomCode: CONFIG.REQUIRE_ROOM_CODE,
   currentUser: null, // { member_id, pin }
+  showMsgHistory: false,
 };
 
 function escapeHtml(str) {
@@ -88,61 +91,11 @@ function showToast(message, isError = false) {
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => {
     el.classList.add('hidden');
-  }, 3000);
+  }, 3200);
 }
 
 function setLoading(isLoading) {
   document.getElementById('loadingOverlay').classList.toggle('hidden', !isLoading);
-}
-
-function updateHeaderMeta() {
-  document.getElementById('studyTitle').textContent = CONFIG.STUDY_TITLE;
-  document.title = CONFIG.STUDY_TITLE;
-
-  // D-Day 계산
-  const target = new Date(`${CONFIG.TARGET_EXAM_DATE}T00:00:00`);
-  const today = new Date(`${getTodayStr()}T00:00:00`);
-  const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
-  const ddayEl = document.getElementById('ddayBadge');
-  if (diffDays > 0) {
-    ddayEl.textContent = `시험 D-${diffDays} (${CONFIG.TARGET_EXAM_DATE})`;
-  } else if (diffDays === 0) {
-    ddayEl.textContent = '🔥 오늘이 시험 D-Day!';
-  } else {
-    ddayEl.textContent = `시험 D+${Math.abs(diffDays)}`;
-  }
-
-  // 모드 배지
-  const modeBadge = document.getElementById('modeBadge');
-  const demoBanner = document.getElementById('demoBanner');
-  if (isDemoMode()) {
-    modeBadge.textContent = '데모 모드';
-    modeBadge.className = 'badge badge-warning';
-    demoBanner.classList.remove('hidden');
-  } else {
-    modeBadge.textContent = '구글 시트 실시간 연동';
-    modeBadge.className = 'badge badge-success';
-    demoBanner.classList.add('hidden');
-  }
-
-  document.getElementById('kpiDailyGoalSub').textContent = `일일 목표 ${CONFIG.DAILY_GOAL_MINUTES}분 기준`;
-}
-
-function updateProfileUI() {
-  const member = getCurrentMember();
-  const nameEl = document.getElementById('profileName');
-  const dotEl = document.getElementById('profileDot');
-  const authorDisplay = document.getElementById('logAuthorDisplay');
-
-  if (member) {
-    nameEl.textContent = member.name;
-    dotEl.style.background = member.color || '#4F46E5';
-    authorDisplay.innerHTML = `<span class="avatar-dot" style="background:${escapeHtml(member.color)}"></span> ${escapeHtml(member.name)} (목표 ${member.target_score}점)`;
-  } else {
-    nameEl.textContent = '아이디 선택 / 등록';
-    dotEl.style.background = '#94a3b8';
-    authorDisplay.textContent = '우측 상단에서 아이디를 먼저 선택해 주세요';
-  }
 }
 
 function calcStreak(memberId) {
@@ -154,7 +107,6 @@ function calcStreak(memberId) {
   );
   let streak = 0;
   const cursor = new Date();
-  // 오늘 아직 안 했어도 어제까지 연속이면 어제부터 계산
   const todayStr = getTodayStr();
   if (!activeDates.has(todayStr)) {
     cursor.setDate(cursor.getDate() - 1);
@@ -174,21 +126,204 @@ function calcStreak(memberId) {
   return streak;
 }
 
-function renderDashboard() {
+function getAllMemberProfiles() {
+  const today = getTodayStr();
+  const last7 = new Set(getPastDates(7));
+
+  return state.members.map((member, index) => {
+    const streak = calcStreak(member.member_id);
+    const rpg = computeMemberRpgProfile({
+      member,
+      memberIndex: index,
+      dailyLogs: state.dailyLogs,
+      mockExams: state.mockExams,
+      messages: state.messages,
+      streak,
+      dailyGoalMinutes: CONFIG.DAILY_GOAL_MINUTES,
+    });
+    const logs = state.dailyLogs.filter((l) => l.member_id === member.member_id);
+    const weekMin = logs
+      .filter((l) => last7.has(l.date))
+      .reduce((s, l) => s + (Number(l.study_minutes) || 0), 0);
+    const todayLog = logs.find((l) => l.date === today) || null;
+    const todayQuest = evaluateDailyQuests(todayLog, CONFIG.DAILY_GOAL_MINUTES);
+
+    return {
+      member,
+      streak,
+      weekMin,
+      todayLog,
+      todayQuest,
+      ...rpg,
+    };
+  });
+}
+
+function updateHeaderMeta() {
+  document.getElementById('studyTitle').textContent = CONFIG.STUDY_TITLE;
+  document.title = CONFIG.STUDY_TITLE;
+
+  const target = new Date(`${CONFIG.TARGET_EXAM_DATE}T00:00:00`);
+  const today = new Date(`${getTodayStr()}T00:00:00`);
+  const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  const ddayEl = document.getElementById('ddayBadge');
+  if (diffDays > 0) {
+    ddayEl.textContent = `D-${diffDays} (${CONFIG.TARGET_EXAM_DATE})`;
+  } else if (diffDays === 0) {
+    ddayEl.textContent = '🔥 시험 D-Day!';
+  } else {
+    ddayEl.textContent = `D+${Math.abs(diffDays)}`;
+  }
+
+  const modeBadge = document.getElementById('modeBadge');
+  const demoBanner = document.getElementById('demoBanner');
+  if (isDemoMode()) {
+    modeBadge.textContent = '데모 모드';
+    modeBadge.className = 'badge badge-warning';
+    demoBanner.classList.remove('hidden');
+  } else {
+    modeBadge.textContent = '실시간 길드 연동';
+    modeBadge.className = 'badge badge-success';
+    demoBanner.classList.add('hidden');
+  }
+
+  document.getElementById('kpiDailyGoalSub').textContent = `일일 목표 ${CONFIG.DAILY_GOAL_MINUTES}분`;
+}
+
+function updateProfileUI(profiles) {
+  const member = getCurrentMember();
+  const nameEl = document.getElementById('profileName');
+  const dotEl = document.getElementById('profileDot');
+  const authorDisplay = document.getElementById('logAuthorDisplay');
+
+  if (member) {
+    const p = profiles.find((x) => x.member.member_id === member.member_id);
+    const lvText = p ? `Lv.${p.levelInfo.level} ` : '';
+    nameEl.textContent = `${lvText}${member.name}`;
+    dotEl.style.background = member.color || '#38BDF8';
+    authorDisplay.innerHTML = `<span class="avatar-dot" style="background:${escapeHtml(member.color)}"></span> ${escapeHtml(lvText + member.name)} (목표 ${member.target_score}점)`;
+  } else {
+    nameEl.textContent = '로그인 / 등록';
+    dotEl.style.background = '#94a3b8';
+    authorDisplay.textContent = '우측 상단에서 모험가 아이디를 선택해 주세요';
+  }
+}
+
+function renderShoutbox() {
+  const latestBox = document.getElementById('latestMessageBox');
+  const historyBox = document.getElementById('messageHistoryList');
+  const toggleBtn = document.getElementById('toggleMsgHistoryBtn');
+  const currentId = state.currentUser ? state.currentUser.member_id : null;
+
+  const sorted = [...state.messages].sort((a, b) =>
+    (b.created_at || b.date || '').localeCompare(a.created_at || a.date || '')
+  );
+
+  if (sorted.length === 0) {
+    latestBox.innerHTML = `<span class="dialogue-empty">아직 길드 전광판에 메시지가 없어요. 첫 응원 한 마디를 남겨보세요!</span>`;
+    historyBox.innerHTML = '';
+    toggleBtn.textContent = '최근 대화 (0)';
+    return;
+  }
+
+  const latest = sorted[0];
+  const latestAuthor = getMemberById(latest.member_id);
+  const latestName = latestAuthor ? latestAuthor.name : '길드원';
+
+  latestBox.innerHTML = `
+    <div class="dialogue-main">
+      <strong class="dialogue-speaker pixel-font">[${escapeHtml(latestName)}]</strong>
+      <span class="dialogue-text">${escapeHtml(latest.content)}</span>
+    </div>
+    <span class="dialogue-time">${escapeHtml(latest.date || '')}</span>
+  `;
+
+  toggleBtn.textContent = state.showMsgHistory
+    ? `접기 (${sorted.length})`
+    : `최근 대화 (${sorted.length})`;
+  historyBox.classList.toggle('hidden', !state.showMsgHistory);
+
+  historyBox.innerHTML = sorted
+    .slice(0, 12)
+    .map((msg) => {
+      const author = getMemberById(msg.member_id);
+      const isMine = currentId && msg.member_id === currentId;
+      return `
+        <div class="msg-row">
+          <div>
+            <strong class="pixel-font" style="color:${escapeHtml(author ? author.color : '#38BDF8')}">[${escapeHtml(author ? author.name : '길드원')}]</strong>
+            <span style="margin-left:6px;">${escapeHtml(msg.content)}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <span class="dialogue-time">${escapeHtml(msg.date || '')}</span>
+            ${isMine ? `<button type="button" class="btn btn-danger-ghost" data-delete-msg="${escapeHtml(msg.msg_id)}">삭제</button>` : ''}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderDailyQuestBoard(profiles) {
+  const listEl = document.getElementById('dailyQuestList');
+  const ownerSub = document.getElementById('questOwnerSub');
+  const allClearBadge = document.getElementById('questAllClearBadge');
+
+  const currentMember = getCurrentMember();
+  const profile = currentMember
+    ? profiles.find((p) => p.member.member_id === currentMember.member_id)
+    : null;
+
+  const evalResult = profile
+    ? profile.todayQuest
+    : evaluateDailyQuests(null, CONFIG.DAILY_GOAL_MINUTES);
+
+  if (currentMember) {
+    ownerSub.textContent = `${currentMember.name}님의 오늘 진행도 (${evalResult.completedCount}/${evalResult.totalCount}) · 올클리어 보너스 +50 EXP`;
+  } else {
+    ownerSub.textContent = '로그인하면 내 일일 퀘스트 진행도가 자동 반영됩니다.';
+  }
+
+  allClearBadge.classList.toggle('hidden', !evalResult.allClear);
+
+  listEl.innerHTML = evalResult.quests
+    .map(
+      (q) => `
+      <div class="quest-item ${q.done ? 'quest-done' : ''}">
+        <div class="quest-left">
+          <span class="quest-icon">${q.icon}</span>
+          <div>
+            <div class="quest-title">${escapeHtml(q.label)}</div>
+            <div class="quest-sub">${escapeHtml(q.progressText)}</div>
+          </div>
+        </div>
+        <span class="quest-status pixel-font ${q.done ? 'done' : 'todo'}">
+          ${q.done ? 'CLEAR!' : `+${q.rewardExp} EXP`}
+        </span>
+      </div>
+    `
+    )
+    .join('');
+}
+
+function renderDashboard(profiles) {
   const today = getTodayStr();
   const last7 = new Set(getPastDates(7));
   const todayLogs = state.dailyLogs.filter((l) => l.date === today && l.study_minutes > 0);
 
-  // KPI 1: 오늘 인증
+  renderShoutbox();
+  renderDailyQuestBoard(profiles);
+
+  // KPI 1: 오늘 수련 완료
   document.getElementById('kpiTodayCount').textContent = `${todayLogs.length} / ${state.members.length}명`;
   document.getElementById('kpiTodayDate').textContent = `${today} 기준`;
 
-  // KPI 2: 최근 7일 팀 총 공부시간
+  // KPI 2: 주간 총 수련
   const weekLogs = state.dailyLogs.filter((l) => last7.has(l.date));
   const totalWeekMin = weekLogs.reduce((acc, l) => acc + (Number(l.study_minutes) || 0), 0);
   document.getElementById('kpiWeekHours').textContent = `${(totalWeekMin / 60).toFixed(1)}시간`;
 
-  // KPI 3: 최고 모의고사
+  // KPI 3: 길드 최고 점수
   if (state.mockExams.length > 0) {
     const topMock = [...state.mockExams].sort((a, b) => b.total_score - a.total_score)[0];
     const holder = getMemberById(topMock.member_id);
@@ -196,113 +331,119 @@ function renderDashboard() {
     document.getElementById('kpiTopMockHolder').textContent = `${holder ? holder.name : '알 수 없음'} · ${topMock.title}`;
   } else {
     document.getElementById('kpiTopMock').textContent = '-';
-    document.getElementById('kpiTopMockHolder').textContent = '기록 대기 중';
+    document.getElementById('kpiTopMockHolder').textContent = '승급전 기록 대기 중';
   }
 
-  // 멤버별 주간/누적 집계
-  const memberStats = state.members.map((m) => {
-    const logs = state.dailyLogs.filter((l) => l.member_id === m.member_id);
-    const totalMin = logs.reduce((s, l) => s + (Number(l.study_minutes) || 0), 0);
-    const weekMin = logs
-      .filter((l) => last7.has(l.date))
-      .reduce((s, l) => s + (Number(l.study_minutes) || 0), 0);
-    const mocks = state.mockExams
-      .filter((e) => e.member_id === m.member_id)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const latestMock = mocks[0] || null;
-    const todayLog = logs.find((l) => l.date === today) || null;
-    return {
-      member: m,
-      totalMin,
-      weekMin,
-      streak: calcStreak(m.member_id),
-      latestMock,
-      todayLog,
-    };
-  });
-
-  // KPI 4: 이번 주 공부왕
-  const sortedByWeek = [...memberStats].sort((a, b) => b.weekMin - a.weekMin);
+  // KPI 4: 이번 주 MVP
+  const sortedByWeek = [...profiles].sort((a, b) => b.weekMin - a.weekMin);
   if (sortedByWeek.length > 0 && sortedByWeek[0].weekMin > 0) {
     document.getElementById('kpiLeaderName').textContent = sortedByWeek[0].member.name;
     document.getElementById('kpiLeaderTime').textContent = `최근 7일 ${formatMinutes(sortedByWeek[0].weekMin)}`;
   } else {
     document.getElementById('kpiLeaderName').textContent = '-';
-    document.getElementById('kpiLeaderTime').textContent = '첫 기록을 남겨보세요!';
+    document.getElementById('kpiLeaderTime').textContent = '첫 수련을 남겨보세요!';
   }
 
-  // 오늘의 스터디 현황 카드
+  // 길드원 상태창 카드
   const cardsGrid = document.getElementById('todayCardsGrid');
-  if (state.members.length === 0) {
-    cardsGrid.innerHTML = `<div class="card">아직 등록된 스터디원이 없습니다. 우측 상단 <strong>아이디 선택 / 등록</strong> 버튼으로 시작해 보세요!</div>`;
+  if (profiles.length === 0) {
+    cardsGrid.innerHTML = `<div class="rpg-box">아직 길드원이 없습니다. 우측 상단 <strong>로그인 / 등록</strong> 버튼으로 모험가를 등록해 보세요!</div>`;
   } else {
-    cardsGrid.innerHTML = memberStats
-      .map(({ member, todayLog }) => {
+    cardsGrid.innerHTML = profiles
+      .map((p) => {
+        const { member, avatar, levelInfo, tier, todayLog, todayQuest, badges, unlockedCount } = p;
         const isGoal = todayLog && todayLog.study_minutes >= CONFIG.DAILY_GOAL_MINUTES;
-        const statusBadge = isGoal
-          ? `<span class="badge badge-success">목표 달성 ✓</span>`
-          : todayLog && todayLog.study_minutes > 0
-            ? `<span class="badge badge-warning">진행 중</span>`
-            : `<span class="badge badge-neutral">미인증</span>`;
+        const unlockedIcons = badges
+          .filter((b) => b.unlocked)
+          .slice(0, 6)
+          .map((b) => `<span class="mini-badge" title="${escapeHtml(b.name)}: ${escapeHtml(b.desc)}">${b.icon}</span>`)
+          .join('');
 
         const detailsHtml = todayLog
           ? `
             <div class="member-stats-row">
               <span class="stat-pill highlight">⏱ ${formatMinutes(todayLog.study_minutes)}</span>
-              ${todayLog.vocab_done ? '<span class="stat-pill vocab-ok">📖 단어 완료</span>' : ''}
-              ${todayLog.lc_sets ? `<span class="stat-pill">🎧 LC ${todayLog.lc_sets}세트</span>` : ''}
-              ${todayLog.rc_sets ? `<span class="stat-pill">📄 RC ${todayLog.rc_sets}세트</span>` : ''}
-              ${todayLog.part5_count ? `<span class="stat-pill">⚡ P5 ${todayLog.part5_count}제</span>` : ''}
+              ${todayLog.vocab_done ? '<span class="stat-pill vocab-ok">📖 단어 ✓</span>' : ''}
+              ${todayLog.lc_sets ? `<span class="stat-pill">🎧 LC ${todayLog.lc_sets}</span>` : ''}
+              ${todayLog.rc_sets ? `<span class="stat-pill">📄 RC ${todayLog.rc_sets}</span>` : ''}
+              ${todayLog.part5_count ? `<span class="stat-pill">⚡ P5 ${todayLog.part5_count}</span>` : ''}
+              ${todayQuest.allClear ? '<span class="stat-pill vocab-ok pixel-font">일퀘 ALL CLEAR</span>' : ''}
             </div>
             ${todayLog.memo ? `<p class="member-memo">${escapeHtml(todayLog.memo)}</p>` : ''}
           `
-          : `<p class="member-empty">아직 오늘 기록이 올라오지 않았어요.</p>`;
+          : `<p class="member-empty">아직 오늘 수련 기록이 없습니다.</p>`;
 
         return `
           <article class="member-card ${isGoal ? 'done-goal' : ''}">
             <div class="member-card-top">
               <div class="member-identity">
-                <div class="avatar-circle" style="background:${escapeHtml(member.color)}">${escapeHtml(member.name.slice(0, 1))}</div>
+                <div class="avatar-pixel" style="background:${escapeHtml(member.color)}">${avatar}</div>
                 <div>
-                  <div class="member-name">${escapeHtml(member.name)}</div>
-                  <div class="member-target">목표 ${member.target_score}점</div>
+                  <div class="member-name-row">
+                    <span class="member-name">${escapeHtml(member.name)}</span>
+                    <span class="lv-pill pixel-font">Lv.${levelInfo.level}</span>
+                  </div>
+                  <div class="member-title-sub">${escapeHtml(levelInfo.title)} · 목표 ${member.target_score}점</div>
                 </div>
               </div>
-              ${statusBadge}
+              <span class="tier-pill pixel-font" style="color:${tier.color}; background:${tier.bg};">
+                ${tier.icon} ${tier.name}
+              </span>
             </div>
+
+            <div class="exp-block">
+              <div class="exp-meta">
+                <span class="pixel-font">EXP ${levelInfo.currentExp} / ${levelInfo.nextLevelExp}</span>
+                <span>누적 ${levelInfo.totalExp} EXP</span>
+              </div>
+              <div class="exp-track">
+                <div class="exp-fill" style="width:${levelInfo.progressPct}%;"></div>
+              </div>
+            </div>
+
             ${detailsHtml}
+
+            <div class="mini-badges-row">
+              <span>뱃지 ${unlockedCount}/${badges.length}</span>
+              ${unlockedIcons || '<span style="font-size:0.75rem;">해금 대기 중</span>'}
+            </div>
           </article>
         `;
       })
       .join('');
   }
 
-  // 누적 랭킹 테이블
+  // 길드 랭킹 보드 (총 EXP 순)
   const leaderboardBody = document.getElementById('leaderboardBody');
-  const ranked = [...memberStats].sort((a, b) => b.totalMin - a.totalMin);
+  const ranked = [...profiles].sort((a, b) => b.levelInfo.totalExp - a.levelInfo.totalExp);
   const medals = ['🥇', '🥈', '🥉'];
   leaderboardBody.innerHTML = ranked
-    .map((item, idx) => {
-      const mockText = item.latestMock
-        ? `<strong>${item.latestMock.total_score}점</strong> / ${item.member.target_score}점`
-        : `- / ${item.member.target_score}점`;
+    .map((p, idx) => {
       return `
         <tr>
-          <td><span class="rank-medal">${medals[idx] || `${idx + 1}위`}</span></td>
+          <td><span class="rank-medal pixel-font">${medals[idx] || `${idx + 1}위`}</span></td>
           <td>
-            <span class="avatar-dot" style="background:${escapeHtml(item.member.color)}; margin-right:6px;"></span>
-            <strong>${escapeHtml(item.member.name)}</strong>
+            <span style="margin-right:6px;">${p.avatar}</span>
+            <strong>${escapeHtml(p.member.name)}</strong>
+            <span class="feed-meta" style="margin-left:6px;">${escapeHtml(p.levelInfo.title)}</span>
           </td>
-          <td><strong>${formatMinutes(item.totalMin)}</strong></td>
-          <td>${formatMinutes(item.weekMin)}</td>
-          <td>${item.streak > 0 ? `🔥 ${item.streak}일 연속` : '-'}</td>
-          <td>${mockText}</td>
+          <td>
+            <strong class="pixel-font text-gold">Lv.${p.levelInfo.level}</strong>
+            <span class="feed-meta"> (${p.levelInfo.totalExp} EXP)</span>
+          </td>
+          <td>
+            <span class="tier-pill pixel-font" style="color:${p.tier.color}; background:${p.tier.bg};">
+              ${p.tier.icon} ${p.tier.name}${p.bestScore ? ` (${p.bestScore})` : ''}
+            </span>
+          </td>
+          <td><strong>${formatMinutes(p.totalMinutes)}</strong></td>
+          <td>${p.streak > 0 ? `🔥 ${p.streak}일` : '-'}</td>
+          <td class="pixel-font">${p.unlockedCount} / ${p.badges.length}</td>
         </tr>
       `;
     })
     .join('');
 
-  // 차트 렌더링
   renderStudyTimeChart(state.members, state.dailyLogs);
   renderMockScoreChart(state.members, state.mockExams);
 }
@@ -314,7 +455,7 @@ function renderRecentFeed() {
     .slice(0, 8);
 
   if (sorted.length === 0) {
-    feedEl.innerHTML = `<p class="member-empty">아직 등록된 공부 기록이 없습니다.</p>`;
+    feedEl.innerHTML = `<p class="member-empty">아직 등록된 수련 기록이 없습니다.</p>`;
     return;
   }
 
@@ -323,57 +464,54 @@ function renderRecentFeed() {
       const m = getMemberById(log.member_id);
       const name = m ? m.name : '알 수 없음';
       const color = m ? m.color : '#64748b';
+      const q = evaluateDailyQuests(log, CONFIG.DAILY_GOAL_MINUTES);
+      const earnedExp = (Number(log.study_minutes) || 0) + q.questExp;
       return `
         <div class="feed-item">
           <div class="feed-top">
             <div>
               <span class="avatar-dot" style="background:${escapeHtml(color)}; margin-right:6px;"></span>
               <strong>${escapeHtml(name)}</strong>
-              <span class="badge badge-primary" style="margin-left:6px;">${formatMinutes(log.study_minutes)}</span>
+              <span class="badge badge-gold pixel-font" style="margin-left:6px;">+${earnedExp} EXP</span>
             </div>
             <span class="feed-meta">${escapeHtml(log.date)}</span>
           </div>
           <div class="feed-meta">
-            ${log.vocab_done ? '단어 ✓ · ' : ''}LC ${log.lc_sets} · RC ${log.rc_sets} · P5 ${log.part5_count}문제
+            ⏱ ${formatMinutes(log.study_minutes)} · ${log.vocab_done ? '단어 ✓ · ' : ''}LC ${log.lc_sets} · RC ${log.rc_sets} · P5 ${log.part5_count}
           </div>
-          ${log.memo ? `<div style="margin-top:6px; font-size:0.86rem;">${escapeHtml(log.memo)}</div>` : ''}
+          ${log.memo ? `<div style="margin-top:6px; font-size:0.85rem; color:#e2e8f0;">${escapeHtml(log.memo)}</div>` : ''}
         </div>
       `;
     })
     .join('');
 }
 
-function renderMocksSection() {
-  // 필터 드롭다운 갱신
+function renderMocksSection(profiles) {
   const filterSelect = document.getElementById('mockFilterMember');
   const prevVal = filterSelect.value || 'all';
   filterSelect.innerHTML =
-    `<option value="all">전체 멤버</option>` +
+    `<option value="all">전체 모험가</option>` +
     state.members
       .map((m) => `<option value="${escapeHtml(m.member_id)}">${escapeHtml(m.name)}</option>`)
       .join('');
   filterSelect.value = state.members.some((m) => m.member_id === prevVal) ? prevVal : 'all';
 
-  // 목표 점수 달성 게이지
   const progressList = document.getElementById('targetProgressList');
-  progressList.innerHTML = state.members
-    .map((m) => {
-      const exams = state.mockExams
-        .filter((e) => e.member_id === m.member_id)
-        .sort((a, b) => b.date.localeCompare(a.date));
-      const best = exams.length ? Math.max(...exams.map((e) => e.total_score)) : 0;
-      const pct = Math.min(100, Math.round((best / m.target_score) * 100));
+  progressList.innerHTML = profiles
+    .map((p) => {
+      const pct = Math.min(100, Math.round((p.bestScore / p.member.target_score) * 100));
       return `
         <div class="progress-item">
           <div class="progress-head">
             <span>
-              <span class="avatar-dot" style="background:${escapeHtml(m.color)}; margin-right:6px;"></span>
-              ${escapeHtml(m.name)}
+              <span style="margin-right:5px;">${p.avatar}</span>
+              ${escapeHtml(p.member.name)}
+              <span class="tier-pill pixel-font" style="margin-left:6px; color:${p.tier.color}; background:${p.tier.bg};">${p.tier.icon} ${p.tier.name}</span>
             </span>
-            <span>${best ? `${best}점` : '미응시'} / 목표 ${m.target_score}점 (${pct}%)</span>
+            <span>${p.bestScore ? `${p.bestScore}점` : '미응시'} / ${p.member.target_score}점 (${pct}%)</span>
           </div>
           <div class="progress-track">
-            <div class="progress-fill" style="width:${pct}%; background:${escapeHtml(m.color)};"></div>
+            <div class="progress-fill" style="width:${pct}%; background:${escapeHtml(p.member.color)};"></div>
           </div>
         </div>
       `;
@@ -393,7 +531,7 @@ function renderMockTable() {
     .sort((a, b) => b.date.localeCompare(a.date));
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#64748b; padding:24px;">등록된 모의고사 기록이 없습니다.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#94a3b8; padding:24px;">등록된 모의고사 기록이 없습니다.</td></tr>`;
     return;
   }
 
@@ -411,7 +549,7 @@ function renderMockTable() {
           <td>${escapeHtml(exam.title)}</td>
           <td>${exam.lc_score}</td>
           <td>${exam.rc_score}</td>
-          <td><strong style="color:var(--primary);">${exam.total_score}점</strong></td>
+          <td><strong class="pixel-font text-gold">${exam.total_score}점</strong></td>
           <td style="white-space:normal; min-width:160px;">${escapeHtml(exam.memo || '-')}</td>
           <td>
             ${isMine ? `<button type="button" class="btn btn-danger-ghost" data-delete-mock="${escapeHtml(exam.exam_id)}">삭제</button>` : '-'}
@@ -419,6 +557,46 @@ function renderMockTable() {
         </tr>
       `;
     })
+    .join('');
+}
+
+function renderBadgesSection(profiles) {
+  const select = document.getElementById('badgeMemberSelect');
+  const grid = document.getElementById('badgeGrid');
+  const sub = document.getElementById('badgeOwnerSub');
+
+  if (profiles.length === 0) {
+    select.innerHTML = '';
+    grid.innerHTML = `<p class="member-empty">등록된 모험가가 없습니다.</p>`;
+    return;
+  }
+
+  const prev = select.value;
+  select.innerHTML = profiles
+    .map((p) => `<option value="${escapeHtml(p.member.member_id)}">${escapeHtml(p.member.name)} (${p.unlockedCount}/${p.badges.length})</option>`)
+    .join('');
+
+  if (profiles.some((p) => p.member.member_id === prev)) {
+    select.value = prev;
+  } else if (state.currentUser && profiles.some((p) => p.member.member_id === state.currentUser.member_id)) {
+    select.value = state.currentUser.member_id;
+  }
+
+  const target = profiles.find((p) => p.member.member_id === select.value) || profiles[0];
+  sub.textContent = `${target.member.name}님의 업적 달성 현황: ${target.unlockedCount} / ${target.badges.length}개 해금`;
+
+  grid.innerHTML = target.badges
+    .map(
+      (b) => `
+      <div class="badge-card ${b.unlocked ? 'unlocked' : 'locked'}">
+        <div class="badge-icon-lg">${b.icon}</div>
+        <div>
+          <div class="badge-name pixel-font">${escapeHtml(b.name)} ${b.unlocked ? '✨' : '🔒'}</div>
+          <div class="badge-desc">${escapeHtml(b.desc)}</div>
+        </div>
+      </div>
+    `
+    )
     .join('');
 }
 
@@ -457,7 +635,7 @@ function renderAttendanceTable() {
             ${escapeHtml(m.name)}
           </td>
           ${cells}
-          <td><strong>${achievedDays} / 14일</strong></td>
+          <td class="pixel-font text-mint">${achievedDays} / 14일</td>
         </tr>
       `;
     })
@@ -466,7 +644,7 @@ function renderAttendanceTable() {
   table.innerHTML = `
     <thead>
       <tr>
-        <th>이름</th>
+        <th>모험가</th>
         ${headerCells}
         <th>목표 달성</th>
       </tr>
@@ -509,7 +687,7 @@ function prefillDailyLogForm() {
 
 function updateHoursPreview() {
   const mins = Number(document.getElementById('studyMinutes').value) || 0;
-  document.getElementById('studyHoursPreview').textContent = `(${formatMinutes(mins)})`;
+  document.getElementById('studyHoursPreview').textContent = `(${formatMinutes(mins)} · +${mins} EXP)`;
 }
 
 function updateTotalScorePreview() {
@@ -561,11 +739,13 @@ function switchMainTab(tabName) {
 }
 
 function renderAll() {
+  const profiles = getAllMemberProfiles();
   updateHeaderMeta();
-  updateProfileUI();
-  renderDashboard();
+  updateProfileUI(profiles);
+  renderDashboard(profiles);
   renderRecentFeed();
-  renderMocksSection();
+  renderMocksSection(profiles);
+  renderBadgesSection(profiles);
   renderAttendanceTable();
   prefillDailyLogForm();
 }
@@ -577,10 +757,10 @@ async function refreshData(silent = false) {
     state.members = data.members || [];
     state.dailyLogs = data.dailyLogs || [];
     state.mockExams = data.mockExams || [];
+    state.messages = data.messages || [];
     state.requireRoomCode =
       typeof data.requireRoomCode === 'boolean' ? data.requireRoomCode : CONFIG.REQUIRE_ROOM_CODE;
 
-    // 저장된 currentUser가 시트에 없으면 해제
     if (state.currentUser && !getMemberById(state.currentUser.member_id)) {
       state.currentUser = null;
       localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -595,7 +775,6 @@ async function refreshData(silent = false) {
 }
 
 function bindEvents() {
-  // 메인 탭 전환
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
   });
@@ -607,7 +786,7 @@ function bindEvents() {
 
   document.getElementById('refreshBtn').addEventListener('click', async () => {
     await refreshData();
-    showToast('최신 기록으로 새로고침했습니다.');
+    showToast('길드 현황을 최신 상태로 불러왔습니다 ✨');
   });
 
   document.getElementById('profileBtn').addEventListener('click', () => openAuthModal());
@@ -619,7 +798,66 @@ function bindEvents() {
   document.getElementById('authTabExisting').addEventListener('click', () => switchAuthTab('existing'));
   document.getElementById('authTabRegister').addEventListener('click', () => switchAuthTab('register'));
 
-  // 기존 멤버 로그인
+  // 길드 전광판 히스토리 토글
+  document.getElementById('toggleMsgHistoryBtn').addEventListener('click', () => {
+    state.showMsgHistory = !state.showMsgHistory;
+    renderShoutbox();
+  });
+
+  // 길드 전광판 메시지 전송
+  document.getElementById('messageForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.currentUser || !getCurrentMember()) {
+      openAuthModal();
+      showToast('먼저 모험가 아이디로 로그인해 주세요.', true);
+      return;
+    }
+    const input = document.getElementById('messageInput');
+    const content = input.value.trim();
+    if (!content) return;
+
+    setLoading(true);
+    try {
+      await postAction({
+        action: 'addMessage',
+        member_id: state.currentUser.member_id,
+        pin: state.currentUser.pin,
+        content,
+      });
+      input.value = '';
+      await refreshData(true);
+      showToast('📢 길드 전광판에 메시지를 띄웠습니다!');
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  // 길드 전광판 메시지 삭제
+  document.getElementById('messageHistoryList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-delete-msg]');
+    if (!btn || !state.currentUser) return;
+    if (!window.confirm('이 메시지를 삭제할까요?')) return;
+
+    setLoading(true);
+    try {
+      await postAction({
+        action: 'deleteMessage',
+        member_id: state.currentUser.member_id,
+        pin: state.currentUser.pin,
+        msg_id: btn.dataset.deleteMsg,
+      });
+      await refreshData(true);
+      showToast('메시지를 삭제했습니다.');
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  // 기존 모험가 로그인
   document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const member_id = document.getElementById('existingMemberSelect').value;
@@ -631,10 +869,8 @@ function bindEvents() {
       const res = await postAction({ action: 'verifyPin', member_id, pin });
       saveAuth(res.member.member_id, pin);
       closeAuthModal();
-      updateProfileUI();
-      prefillDailyLogForm();
-      renderMockTable();
-      showToast(`${res.member.name}님으로 로그인되었습니다!`);
+      renderAll();
+      showToast(`⚔️ ${res.member.name}님, 별빛 길드에 오신 것을 환영합니다!`);
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -642,7 +878,7 @@ function bindEvents() {
     }
   });
 
-  // 신규 멤버 등록
+  // 신규 모험가 가입
   document.getElementById('registerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const roomCode = document.getElementById('regRoomCode').value.trim();
@@ -662,7 +898,7 @@ function bindEvents() {
       saveAuth(res.member.member_id, pin);
       closeAuthModal();
       await refreshData(true);
-      showToast(`${res.member.name}님 환영합니다! 등록이 완료되었습니다.`);
+      showToast(`✨ ${res.member.name}님이 별빛 길드에 합류했습니다!`);
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -670,7 +906,7 @@ function bindEvents() {
     }
   });
 
-  // 공부 시간 퀵 버튼
+  // 퀵 시간 버튼
   document.querySelectorAll('[data-add-min]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const input = document.getElementById('studyMinutes');
@@ -699,14 +935,19 @@ function bindEvents() {
     });
   });
 
-  // 오늘 기록 저장
+  // 오늘 수련 저장
   document.getElementById('dailyLogForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.currentUser || !getCurrentMember()) {
       openAuthModal();
-      showToast('먼저 내 아이디를 선택하거나 등록해 주세요.', true);
+      showToast('먼저 모험가 아이디를 선택하거나 등록해 주세요.', true);
       return;
     }
+
+    const prevProfile = getAllMemberProfiles().find(
+      (p) => p.member.member_id === state.currentUser.member_id
+    );
+    const prevLevel = prevProfile ? prevProfile.levelInfo.level : 1;
 
     setLoading(true);
     try {
@@ -723,7 +964,15 @@ function bindEvents() {
         memo: document.getElementById('logMemo').value.trim(),
       });
       await refreshData(true);
-      showToast('오늘 공부 기록이 저장되었습니다! 🔥');
+
+      const nextProfile = getAllMemberProfiles().find(
+        (p) => p.member.member_id === state.currentUser.member_id
+      );
+      if (nextProfile && nextProfile.levelInfo.level > prevLevel) {
+        showToast(`🎉 LEVEL UP! Lv.${nextProfile.levelInfo.level} (${nextProfile.levelInfo.title}) 달성!`);
+      } else {
+        showToast('⚔️ 수련 기록 저장 완료! EXP가 반영되었습니다 ✨');
+      }
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -731,17 +980,19 @@ function bindEvents() {
     }
   });
 
-  // 모의고사 총점 실시간 계산
+  // 모의고사 점수
   document.getElementById('lcScore').addEventListener('input', updateTotalScorePreview);
   document.getElementById('rcScore').addEventListener('input', updateTotalScorePreview);
   document.getElementById('mockFilterMember').addEventListener('change', renderMockTable);
+  document.getElementById('badgeMemberSelect').addEventListener('change', () => {
+    renderBadgesSection(getAllMemberProfiles());
+  });
 
-  // 모의고사 등록
   document.getElementById('mockExamForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.currentUser || !getCurrentMember()) {
       openAuthModal();
-      showToast('먼저 내 아이디를 선택하거나 등록해 주세요.', true);
+      showToast('먼저 모험가 아이디를 선택하거나 등록해 주세요.', true);
       return;
     }
 
@@ -760,7 +1011,7 @@ function bindEvents() {
       document.getElementById('mockTitle').value = '';
       document.getElementById('mockMemo').value = '';
       await refreshData(true);
-      showToast('모의고사 점수가 등록되었습니다! 📈');
+      showToast('🏅 승급전 점수 등록 완료! (+150 EXP)');
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -768,7 +1019,6 @@ function bindEvents() {
     }
   });
 
-  // 모의고사 삭제
   document.getElementById('mockTableBody').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-delete-mock]');
     if (!btn || !state.currentUser) return;

@@ -15,6 +15,10 @@ function getLastNDates(n) {
   return dates;
 }
 
+const CHART_TICK_COLOR = '#94A3B8';
+const CHART_GRID_COLOR = 'rgba(148, 163, 184, 0.12)';
+const CHART_LEGEND_COLOR = '#E2E8F0';
+
 export function renderStudyTimeChart(members, dailyLogs) {
   const canvas = document.getElementById('studyTimeChart');
   if (!canvas || typeof window.Chart === 'undefined') return;
@@ -36,9 +40,11 @@ export function renderStudyTimeChart(members, dailyLogs) {
     return {
       label: member.name,
       data,
-      backgroundColor: member.color || '#4F46E5',
-      borderRadius: 6,
-      maxBarThickness: 28,
+      backgroundColor: member.color || '#38BDF8',
+      borderColor: '#0B1120',
+      borderWidth: 1.5,
+      borderRadius: 2,
+      maxBarThickness: 26,
     };
   });
 
@@ -51,9 +57,19 @@ export function renderStudyTimeChart(members, dailyLogs) {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 8 },
+          labels: {
+            color: CHART_LEGEND_COLOR,
+            usePointStyle: true,
+            pointStyle: 'rect',
+            boxWidth: 10,
+          },
         },
         tooltip: {
+          backgroundColor: '#0F172A',
+          borderColor: '#475569',
+          borderWidth: 1,
+          titleColor: '#FACC15',
+          bodyColor: '#F8FAFC',
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}시간`,
           },
@@ -63,11 +79,13 @@ export function renderStudyTimeChart(members, dailyLogs) {
         y: {
           beginAtZero: true,
           ticks: {
+            color: CHART_TICK_COLOR,
             callback: (val) => `${val}h`,
           },
-          grid: { color: '#f1f5f9' },
+          grid: { color: CHART_GRID_COLOR },
         },
         x: {
+          ticks: { color: CHART_TICK_COLOR },
           grid: { display: false },
         },
       },
@@ -102,10 +120,11 @@ export function renderMockScoreChart(members, mockExams) {
     return {
       label: member.name,
       data: allDates.length ? data : [null],
-      borderColor: member.color || '#4F46E5',
-      backgroundColor: member.color || '#4F46E5',
-      tension: 0.25,
+      borderColor: member.color || '#38BDF8',
+      backgroundColor: member.color || '#38BDF8',
+      tension: 0.2,
       spanGaps: true,
+      pointStyle: 'rect',
       pointRadius: 5,
       pointHoverRadius: 7,
       borderWidth: 2.5,
@@ -122,9 +141,19 @@ export function renderMockScoreChart(members, mockExams) {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 8 },
+          labels: {
+            color: CHART_LEGEND_COLOR,
+            usePointStyle: true,
+            pointStyle: 'rect',
+            boxWidth: 10,
+          },
         },
         tooltip: {
+          backgroundColor: '#0F172A',
+          borderColor: '#475569',
+          borderWidth: 1,
+          titleColor: '#FACC15',
+          bodyColor: '#F8FAFC',
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}점`,
           },
@@ -135,12 +164,14 @@ export function renderMockScoreChart(members, mockExams) {
           suggestedMin: 500,
           suggestedMax: 990,
           ticks: {
+            color: CHART_TICK_COLOR,
             stepSize: 100,
             callback: (val) => `${val}점`,
           },
-          grid: { color: '#f1f5f9' },
+          grid: { color: CHART_GRID_COLOR },
         },
         x: {
+          ticks: { color: CHART_TICK_COLOR },
           grid: { display: false },
         },
       },

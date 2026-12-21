@@ -52,6 +52,10 @@ function createInitialDemoDb() {
       { exam_id: 'E4', date: y1, member_id: 'M_DEMO_2', title: 'ETS 실전 2회', lc_score: 405, rc_score: 375, total_score: 780, memo: 'Part 5 정확도 올라감', created_at: y1 },
       { exam_id: 'E5', date: y2, member_id: 'M_DEMO_3', title: '해커스 1000제 1회', lc_score: 370, rc_score: 340, total_score: 710, memo: '단어량 늘려야 함', created_at: y2 },
     ],
+    messages: [
+      { msg_id: 'MSG1', date: y1, member_id: 'M_DEMO_2', content: '오늘 Part 5 40문제 뿌셨다!! 다들 일퀘 깨자 🔥', created_at: y1 + 'T21:10:00+09:00' },
+      { msg_id: 'MSG2', date: today, member_id: 'M_DEMO_1', content: '별빛 길드원들 오늘도 2시간 채우고 자자! 900 가즈아 ✨', created_at: today + 'T00:30:00+09:00' },
+    ],
   };
 }
 
@@ -84,6 +88,7 @@ export async function fetchAllData() {
       members: db.members.map(({ pin, ...rest }) => rest),
       dailyLogs: db.dailyLogs,
       mockExams: db.mockExams,
+      messages: db.messages || [],
       serverTime: new Date().toISOString(),
     };
   }
@@ -219,6 +224,35 @@ function handleDemoPost(payload) {
     );
     if (idx < 0) throw new Error('삭제할 기록을 찾을 수 없습니다.');
     db.mockExams.splice(idx, 1);
+    saveDemoDb(db);
+    return { ok: true };
+  }
+
+  if (action === 'addMessage') {
+    verify();
+    const content = String(payload.content || '').trim().slice(0, 140);
+    if (!content) throw new Error('메시지 내용을 입력해 주세요.');
+    if (!Array.isArray(db.messages)) db.messages = [];
+    const record = {
+      msg_id: 'MSG_' + Date.now(),
+      date: formatDateOffset(0),
+      member_id: payload.member_id,
+      content,
+      created_at: new Date().toISOString(),
+    };
+    db.messages.push(record);
+    saveDemoDb(db);
+    return { ok: true, msg_id: record.msg_id };
+  }
+
+  if (action === 'deleteMessage') {
+    verify();
+    if (!Array.isArray(db.messages)) db.messages = [];
+    const idx = db.messages.findIndex(
+      (x) => x.msg_id === payload.msg_id && x.member_id === payload.member_id
+    );
+    if (idx < 0) throw new Error('삭제할 메시지를 찾을 수 없습니다.');
+    db.messages.splice(idx, 1);
     saveDemoDb(db);
     return { ok: true };
   }
