@@ -28,7 +28,7 @@ function isValidInviteCode_(code) {
 const TIMEZONE = 'Asia/Seoul';
 
 const SHEET_SCHEMAS = {
-  Members: ['member_id', 'name', 'pin', 'target_score', 'color', 'joined_at'],
+  Members: ['member_id', 'name', 'pin', 'target_score', 'color', 'joined_at', 'avatar_data'],
   DailyLogs: [
     'log_id',
     'date',
@@ -99,6 +99,20 @@ function setupSheets() {
       headerRange.setFontWeight('bold');
       headerRange.setBackground('#EEF2FF');
       sheet.setFrozenRows(1);
+    } else {
+      // 기존 시트에 신규 컬럼(예: avatar_data)이 누락된 경우 자동 추가
+      const existingHeaders = sheet
+        .getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length))
+        .getValues()[0]
+        .map(function (h) { return String(h || '').trim(); });
+      headers.forEach(function (h, idx) {
+        if (!existingHeaders[idx]) {
+          const cell = sheet.getRange(1, idx + 1);
+          cell.setValue(h);
+          cell.setFontWeight('bold');
+          cell.setBackground('#EEF2FF');
+        }
+      });
     }
   });
   return '시트 초기 세팅 완료: Members, DailyLogs, MockExams, Messages';
@@ -106,12 +120,27 @@ function setupSheets() {
 
 function ensureSheets_() {
   const ss = getSpreadsheet_();
-  let missing = false;
+  let needsSetup = false;
   Object.keys(SHEET_SCHEMAS).forEach(function (name) {
-    if (!ss.getSheetByName(name)) missing = true;
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      needsSetup = true;
+    } else if (sheet.getLastColumn() < SHEET_SCHEMAS[name].length) {
+      needsSetup = true;
+    }
   });
-  if (missing) setupSheets();
+  if (needsSetup) setupSheets();
   return ss;
+}
+
+function sanitizeAvatarData_(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (s.indexOf('data:image/') !== 0) return '';
+  if (s.length > 45000) {
+    throw new Error('프로필 이미지 용량이 너무 큽니다. 더 작은 이미지를 선택해 주세요.');
+  }
+  return s;
 }
 
 function jsonResponse_(obj) {
@@ -171,6 +200,7 @@ function doGet(e) {
         target_score: Number(m.target_score) || 850,
         color: String(m.color || '#4F46E5'),
         joined_at: formatTimestampValue_(m.joined_at),
+        avatar_data: String(m.avatar_data || ''),
       };
     });
 
@@ -277,9 +307,10 @@ function doPost(e) {
 
       const memberId = 'M' + Utilities.formatDate(new Date(), TIMEZONE, 'yyyyMMddHHmmss') + Math.floor(Math.random() * 90 + 10);
       const color = payload.color || MEMBER_COLORS[existing.length % MEMBER_COLORS.length];
+      const avatarData = sanitizeAvatarData_(payload.avatar_data);
 
       const sheet = ss.getSheetByName('Members');
-      sheet.appendRow([memberId, name, "'" + pin, targetScore, color, nowIso]);
+      sheet.appendRow([memberId, name, "'" + pin, targetScore, color, nowIso, avatarData]);
 
       return jsonResponse_({
         ok: true,
@@ -289,6 +320,7 @@ function doPost(e) {
           target_score: targetScore,
           color: color,
           joined_at: nowIso,
+          avatar_data: avatarData,
         },
       });
     }
@@ -318,6 +350,7 @@ function doPost(e) {
           target_score: Number(found.target_score) || 850,
           color: String(found.color || '#4F46E5'),
           joined_at: formatTimestampValue_(found.joined_at),
+          avatar_data: String(found.avatar_data || ''),
         },
       });
     }
@@ -332,8 +365,17 @@ function doPost(e) {
           target_score: Number(m.target_score) || 850,
           color: String(m.color || '#4F46E5'),
           joined_at: formatTimestampValue_(m.joined_at),
+          avatar_data: String(m.avatar_data || ''),
         },
       });
+    }
+
+    if (action === 'updateAvatar') {
+      const m = findAndVerifyMember_(ss, payload.member_id, payload.pin);
+      const avatarData = sanitizeAvatarData_(payload.avatar_data);
+      const sheet = ss.getSheetByName('Members');
+      sheet.getRange(m._rowIndex, 7).setValue(avatarData);
+      return jsonResponse_({ ok: true, avatar_data: avatarData });
     }
 
     if (action === 'saveDailyLog') {

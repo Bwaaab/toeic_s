@@ -166,6 +166,7 @@ function handleDemoPost(payload) {
       target_score: Math.min(990, Math.max(200, Number(payload.targetScore) || 850)),
       color: MEMBER_COLORS[db.members.length % MEMBER_COLORS.length],
       joined_at: new Date().toISOString(),
+      avatar_data: String(payload.avatar_data || ''),
     };
     db.members.push(member);
     saveDemoDb(db);
@@ -191,6 +192,13 @@ function handleDemoPost(payload) {
     const m = verify();
     const { pin: _pin, ...publicMember } = m;
     return { ok: true, member: publicMember };
+  }
+
+  if (action === 'updateAvatar') {
+    const m = verify();
+    m.avatar_data = String(payload.avatar_data || '');
+    saveDemoDb(db);
+    return { ok: true, avatar_data: m.avatar_data };
   }
 
   if (action === 'saveDailyLog') {

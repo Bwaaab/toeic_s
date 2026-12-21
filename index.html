@@ -68,6 +68,18 @@
           <input id="gateRegInvite" type="text" autocomplete="off" placeholder="방장에게 받은 초대장 ID 입력" required />
         </div>
         <div class="form-group">
+          <label>🖼️ 프로필 사진 (선택 사항 · 자동 압축)</label>
+          <div class="avatar-upload-row">
+            <div id="gateRegAvatarPreview" class="avatar-preview-box">🧙</div>
+            <div class="avatar-upload-actions">
+              <label for="gateRegAvatarInput" class="btn btn-ghost btn-sm">사진 고르기</label>
+              <button id="gateRegAvatarClear" type="button" class="btn btn-danger-ghost">기본값</button>
+              <input id="gateRegAvatarInput" type="file" accept="image/*" class="hidden" />
+              <small class="block-hint">아이패드 앨범/사진 자동 128px 압축 저장</small>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
           <label for="gateRegName">🧙 사용할 닉네임</label>
           <input id="gateRegName" type="text" maxlength="15" placeholder="예: 민수" required />
         </div>
@@ -131,73 +143,56 @@
     </div>
 
     <main class="main-content">
-      <!-- 탭 1: 길드광장 (대시보드) -->
+      <!-- 탭 1: 길드광장 (간소화 배치: 상단 랭킹+전광판 50:50 -> 일퀘 -> 상태창 -> 차트) -->
       <section id="tab-dashboard" class="tab-panel active">
-        <!-- RPG 길드 전광판 (오늘의 메시지) -->
-        <section class="rpg-box shoutbox-panel">
-          <div class="shoutbox-top">
-            <div class="shoutbox-label pixel-font">📢 길드 전광판 · 오늘의 한 마디</div>
-            <button id="toggleMsgHistoryBtn" class="btn btn-ghost btn-xs" type="button">최근 대화 보기</button>
-          </div>
-
-          <div id="latestMessageBox" class="rpg-dialogue">
-            <span class="dialogue-empty">아직 길드 전광판에 메시지가 없어요. 첫 응원 한 마디를 남겨보세요!</span>
-          </div>
-
-          <form id="messageForm" class="shoutbox-form">
-            <input
-              id="messageInput"
-              type="text"
-              maxlength="140"
-              placeholder="친구들에게 응원이나 도발 한 마디 남기기! (최대 140자)"
-              required
-            />
-            <button type="submit" class="btn btn-gold pixel-font">전송 ▶</button>
-          </form>
-
-          <div id="messageHistoryList" class="msg-history hidden"></div>
-        </section>
-
-        <!-- 일일 퀘스트 보드 + 요약 스탯 -->
-        <div class="hero-grid">
-          <!-- 내 일일 퀘스트 -->
-          <article class="rpg-box quest-board">
-            <div class="card-header-inline">
-              <div>
-                <h2 class="pixel-font">📜 오늘의 일일 퀘스트</h2>
-                <p id="questOwnerSub" class="card-desc">로그인하면 내 일퀘 진행도가 표시됩니다.</p>
-              </div>
-              <span id="questAllClearBadge" class="clear-stamp pixel-font hidden">ALL CLEAR!</span>
+        <!-- 1단: 왼쪽 랭킹 / 오른쪽 길드 전광판 -->
+        <div class="top-split-grid">
+          <article class="rpg-box ranking-panel">
+            <div class="shoutbox-top">
+              <div class="shoutbox-label pixel-font">🏆 길드 랭킹</div>
+              <span id="rankingSummaryBadge" class="badge badge-neutral">0명 참여</span>
             </div>
-            <div id="dailyQuestList" class="quest-list"></div>
+            <div id="compactLeaderboardList" class="compact-rank-list"></div>
           </article>
 
-          <!-- 요약 KPI 4칸 -->
-          <div class="kpi-grid">
-            <article class="rpg-box kpi-card">
-              <div class="kpi-label">오늘 수련 완료</div>
-              <div class="kpi-value pixel-font" id="kpiTodayCount">0 / 0명</div>
-              <div class="kpi-sub" id="kpiTodayDate">-</div>
-            </article>
-            <article class="rpg-box kpi-card">
-              <div class="kpi-label">주간 길드 수련량</div>
-              <div class="kpi-value pixel-font text-sky" id="kpiWeekHours">0시간</div>
-              <div class="kpi-sub" id="kpiDailyGoalSub">일일 목표 120분</div>
-            </article>
-            <article class="rpg-box kpi-card">
-              <div class="kpi-label">길드 최고 점수</div>
-              <div class="kpi-value pixel-font text-gold" id="kpiTopMock">-</div>
-              <div class="kpi-sub" id="kpiTopMockHolder">기록 대기 중</div>
-            </article>
-            <article class="rpg-box kpi-card">
-              <div class="kpi-label">이번 주 MVP 👑</div>
-              <div class="kpi-value pixel-font text-mint" id="kpiLeaderName">-</div>
-              <div class="kpi-sub" id="kpiLeaderTime">-</div>
-            </article>
-          </div>
+          <section class="rpg-box shoutbox-panel">
+            <div class="shoutbox-top">
+              <div class="shoutbox-label pixel-font">📢 길드 전광판 · 오늘의 한 마디</div>
+              <button id="toggleMsgHistoryBtn" class="btn btn-ghost btn-xs" type="button">최근 대화 (0)</button>
+            </div>
+
+            <div id="latestMessageBox" class="rpg-dialogue">
+              <span class="dialogue-empty">아직 길드 전광판에 메시지가 없어요. 첫 응원 한 마디를 남겨보세요!</span>
+            </div>
+
+            <form id="messageForm" class="shoutbox-form">
+              <input
+                id="messageInput"
+                type="text"
+                maxlength="140"
+                placeholder="친구들에게 응원이나 도발 한 마디 남기기! (최대 140자)"
+                required
+              />
+              <button type="submit" class="btn btn-gold pixel-font">전송 ▶</button>
+            </form>
+
+            <div id="messageHistoryList" class="msg-history hidden"></div>
+          </section>
         </div>
 
-        <!-- 길드원 현황 (RPG 스테이터스 카드) -->
+        <!-- 2단: 일일 퀘스트 보드 (슬림 가로 3칸) -->
+        <article class="rpg-box quest-board section-block">
+          <div class="card-header-inline">
+            <div>
+              <h2 class="pixel-font">📜 오늘의 일일 퀘스트</h2>
+              <p id="questOwnerSub" class="card-desc">로그인하면 내 일퀘 진행도가 표시됩니다.</p>
+            </div>
+            <span id="questAllClearBadge" class="clear-stamp pixel-font hidden">ALL CLEAR!</span>
+          </div>
+          <div id="dailyQuestList" class="quest-list quest-list-horizontal"></div>
+        </article>
+
+        <!-- 3단: 길드원 현황 (RPG 스테이터스 카드) -->
         <section class="section-block">
           <div class="section-header">
             <h2 class="pixel-font">🧙 길드원 오늘의 상태창</h2>
@@ -206,7 +201,7 @@
           <div id="todayCardsGrid" class="member-cards-grid"></div>
         </section>
 
-        <!-- 차트 영역 -->
+        <!-- 4단: 차트 영역 -->
         <div class="charts-grid">
           <article class="rpg-box chart-card">
             <div class="card-header">
@@ -226,31 +221,6 @@
             </div>
           </article>
         </div>
-
-        <!-- 길드 랭킹 보드 -->
-        <section class="section-block">
-          <div class="section-header">
-            <h2 class="pixel-font">🏆 길드 랭킹 보드 (레벨 · 티어 · 연속출석)</h2>
-          </div>
-          <div class="rpg-box table-card">
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>순위</th>
-                    <th>모험가</th>
-                    <th>레벨 / EXP</th>
-                    <th>티어</th>
-                    <th>누적 수련</th>
-                    <th>연속 출석</th>
-                    <th>업적</th>
-                  </tr>
-                </thead>
-                <tbody id="leaderboardBody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
       </section>
 
       <!-- 탭 2: 오늘 수련 (기록하기) -->
@@ -472,13 +442,28 @@
         <button id="closeAuthModal" class="btn btn-icon" type="button" aria-label="닫기">✕</button>
       </div>
 
-      <div class="modal-tabs">
-        <button id="authTabExisting" class="modal-tab active" type="button">기존 모험가</button>
+      <div class="modal-tabs modal-tabs-3">
+        <button id="authTabAvatar" class="modal-tab active" type="button">내 사진 변경</button>
+        <button id="authTabExisting" class="modal-tab" type="button">모험가 전환</button>
         <button id="authTabRegister" class="modal-tab" type="button">신규 가입</button>
       </div>
 
+      <!-- 내 프로필 사진 변경 폼 -->
+      <form id="avatarUpdateForm" class="stack-form">
+        <div class="avatar-upload-row">
+          <div id="modalAvatarPreview" class="avatar-preview-box">🧙</div>
+          <div class="avatar-upload-actions">
+            <label for="modalAvatarInput" class="btn btn-ghost btn-sm">사진 선택</label>
+            <button id="modalAvatarClear" type="button" class="btn btn-danger-ghost">기본 캐릭터로</button>
+            <input id="modalAvatarInput" type="file" accept="image/*" class="hidden" />
+            <small class="block-hint">자동 128×128 압축 후 구글 시트에 저장됩니다.</small>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-gold btn-block pixel-font">💾 프로필 사진 저장</button>
+      </form>
+
       <!-- 기존 멤버 선택 폼 -->
-      <form id="loginForm" class="stack-form">
+      <form id="loginForm" class="stack-form hidden">
         <div class="form-group">
           <label for="existingMemberSelect">내 이름 선택</label>
           <select id="existingMemberSelect" required></select>

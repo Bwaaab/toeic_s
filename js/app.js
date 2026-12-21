@@ -11,9 +11,64 @@ const state = {
   mockExams: [],
   messages: [],
   requireRoomCode: CONFIG.REQUIRE_ROOM_CODE,
-  currentUser: null, // { member_id, pin }
+  currentUser: null, // { member_id, pin, inviteCode }
   showMsgHistory: false,
+  pendingGateAvatar: '',
+  pendingModalAvatar: '',
 };
+
+function compressAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('이미지 파일만 선택할 수 있습니다.'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('지원하지 않는 이미지 형식입니다.'));
+      img.onload = () => {
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        // 중앙 정사각형 크롭
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        if (dataUrl.length > 38000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderAvatarHtml(member, fallbackEmoji) {
+  if (member && member.avatar_data && member.avatar_data.startsWith('data:image/')) {
+    return `<img src="${escapeHtml(member.avatar_data)}" alt="${escapeHtml(member.name)}" />`;
+  }
+  return fallbackEmoji || '🧙';
+}
+
+function setPreviewBox(elId, dataUrl, fallbackEmoji = '🧙') {
+  const box = document.getElementById(elId);
+  if (!box) return;
+  if (dataUrl && dataUrl.startsWith('data:image/')) {
+    box.innerHTML = `<img src="${escapeHtml(dataUrl)}" alt="프로필 미리보기" />`;
+  } else {
+    box.textContent = fallbackEmoji;
+  }
+}
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -213,8 +268,6 @@ function updateHeaderMeta() {
     modeBadge.className = 'badge badge-success';
     demoBanner.classList.add('hidden');
   }
-
-  document.getElementById('kpiDailyGoalSub').textContent = `일일 목표 ${CONFIG.DAILY_GOAL_MINUTES}분`;
 }
 
 function updateProfileUI(profiles) {
@@ -335,40 +388,47 @@ function renderDailyQuestBoard(profiles) {
 
 function renderDashboard(profiles) {
   const today = getTodayStr();
-  const last7 = new Set(getPastDates(7));
   const todayLogs = state.dailyLogs.filter((l) => l.date === today && l.study_minutes > 0);
 
   renderShoutbox();
   renderDailyQuestBoard(profiles);
 
-  // KPI 1: 오늘 수련 완료
-  document.getElementById('kpiTodayCount').textContent = `${todayLogs.length} / ${state.members.length}명`;
-  document.getElementById('kpiTodayDate').textContent = `${today} 기준`;
+  // 1단 왼쪽: 컴팩트 길드 랭킹 (총 EXP 순)
+  const summaryBadge = document.getElementById('rankingSummaryBadge');
+  summaryBadge.textContent = `오늘 ${todayLogs.length}/${state.members.length}명 완료`;
 
-  // KPI 2: 주간 총 수련
-  const weekLogs = state.dailyLogs.filter((l) => last7.has(l.date));
-  const totalWeekMin = weekLogs.reduce((acc, l) => acc + (Number(l.study_minutes) || 0), 0);
-  document.getElementById('kpiWeekHours').textContent = `${(totalWeekMin / 60).toFixed(1)}시간`;
+  const rankListEl = document.getElementById('compactLeaderboardList');
+  const ranked = [...profiles].sort((a, b) => b.levelInfo.totalExp - a.levelInfo.totalExp);
+  const medals = ['🥇', '🥈', '🥉'];
 
-  // KPI 3: 길드 최고 점수
-  if (state.mockExams.length > 0) {
-    const topMock = [...state.mockExams].sort((a, b) => b.total_score - a.total_score)[0];
-    const holder = getMemberById(topMock.member_id);
-    document.getElementById('kpiTopMock').textContent = `${topMock.total_score}점`;
-    document.getElementById('kpiTopMockHolder').textContent = `${holder ? holder.name : '알 수 없음'} · ${topMock.title}`;
+  if (ranked.length === 0) {
+    rankListEl.innerHTML = `<p class="member-empty" style="padding:12px 4px;">아직 등록된 모험가가 없습니다.</p>`;
   } else {
-    document.getElementById('kpiTopMock').textContent = '-';
-    document.getElementById('kpiTopMockHolder').textContent = '승급전 기록 대기 중';
-  }
-
-  // KPI 4: 이번 주 MVP
-  const sortedByWeek = [...profiles].sort((a, b) => b.weekMin - a.weekMin);
-  if (sortedByWeek.length > 0 && sortedByWeek[0].weekMin > 0) {
-    document.getElementById('kpiLeaderName').textContent = sortedByWeek[0].member.name;
-    document.getElementById('kpiLeaderTime').textContent = `최근 7일 ${formatMinutes(sortedByWeek[0].weekMin)}`;
-  } else {
-    document.getElementById('kpiLeaderName').textContent = '-';
-    document.getElementById('kpiLeaderTime').textContent = '첫 수련을 남겨보세요!';
+    rankListEl.innerHTML = ranked
+      .map(
+        (p, idx) => `
+        <div class="compact-rank-row">
+          <div class="compact-rank-left">
+            <span class="rank-medal pixel-font" style="min-width:24px; text-align:center;">${medals[idx] || `${idx + 1}`}</span>
+            <div class="avatar-mini" style="background:${escapeHtml(p.member.color)}">${renderAvatarHtml(p.member, p.avatar)}</div>
+            <div style="min-width:0;">
+              <div class="compact-rank-name">${escapeHtml(p.member.name)}</div>
+              <div class="feed-meta">
+                <span class="pixel-font text-gold">Lv.${p.levelInfo.level}</span>
+                · ${formatMinutes(p.totalMinutes)}
+                ${p.streak > 0 ? `· 🔥${p.streak}일` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="compact-rank-right">
+            <span class="tier-pill pixel-font" style="color:${p.tier.color}; background:${p.tier.bg};">
+              ${p.tier.icon} ${p.tier.name}
+            </span>
+          </div>
+        </div>
+      `
+      )
+      .join('');
   }
 
   // 길드원 상태창 카드
@@ -404,7 +464,7 @@ function renderDashboard(profiles) {
           <article class="member-card ${isGoal ? 'done-goal' : ''}">
             <div class="member-card-top">
               <div class="member-identity">
-                <div class="avatar-pixel" style="background:${escapeHtml(member.color)}">${avatar}</div>
+                <div class="avatar-pixel" style="background:${escapeHtml(member.color)}">${renderAvatarHtml(member, avatar)}</div>
                 <div>
                   <div class="member-name-row">
                     <span class="member-name">${escapeHtml(member.name)}</span>
@@ -439,37 +499,6 @@ function renderDashboard(profiles) {
       })
       .join('');
   }
-
-  // 길드 랭킹 보드 (총 EXP 순)
-  const leaderboardBody = document.getElementById('leaderboardBody');
-  const ranked = [...profiles].sort((a, b) => b.levelInfo.totalExp - a.levelInfo.totalExp);
-  const medals = ['🥇', '🥈', '🥉'];
-  leaderboardBody.innerHTML = ranked
-    .map((p, idx) => {
-      return `
-        <tr>
-          <td><span class="rank-medal pixel-font">${medals[idx] || `${idx + 1}위`}</span></td>
-          <td>
-            <span style="margin-right:6px;">${p.avatar}</span>
-            <strong>${escapeHtml(p.member.name)}</strong>
-            <span class="feed-meta" style="margin-left:6px;">${escapeHtml(p.levelInfo.title)}</span>
-          </td>
-          <td>
-            <strong class="pixel-font text-gold">Lv.${p.levelInfo.level}</strong>
-            <span class="feed-meta"> (${p.levelInfo.totalExp} EXP)</span>
-          </td>
-          <td>
-            <span class="tier-pill pixel-font" style="color:${p.tier.color}; background:${p.tier.bg};">
-              ${p.tier.icon} ${p.tier.name}${p.bestScore ? ` (${p.bestScore})` : ''}
-            </span>
-          </td>
-          <td><strong>${formatMinutes(p.totalMinutes)}</strong></td>
-          <td>${p.streak > 0 ? `🔥 ${p.streak}일` : '-'}</td>
-          <td class="pixel-font">${p.unlockedCount} / ${p.badges.length}</td>
-        </tr>
-      `;
-    })
-    .join('');
 
   renderStudyTimeChart(state.members, state.dailyLogs);
   renderMockScoreChart(state.members, state.mockExams);
@@ -723,21 +752,27 @@ function updateTotalScorePreview() {
   document.getElementById('totalScorePreview').textContent = lc + rc;
 }
 
-function openAuthModal(defaultTab = 'existing') {
+function openAuthModal(defaultTab = 'avatar') {
   const modal = document.getElementById('authModal');
   const select = document.getElementById('existingMemberSelect');
   select.innerHTML = state.members
     .map((m) => `<option value="${escapeHtml(m.member_id)}">${escapeHtml(m.name)}</option>`)
     .join('');
 
-  if (state.currentUser && state.members.some((m) => m.member_id === state.currentUser.member_id)) {
-    select.value = state.currentUser.member_id;
+  const cur = getCurrentMember();
+  if (cur) {
+    select.value = cur.member_id;
+    state.pendingModalAvatar = cur.avatar_data || '';
+    setPreviewBox('modalAvatarPreview', state.pendingModalAvatar, '🧙');
+  } else {
+    state.pendingModalAvatar = '';
+    setPreviewBox('modalAvatarPreview', '', '🧙');
   }
 
   document.getElementById('roomCodeGroup').classList.toggle('hidden', !state.requireRoomCode);
   document.getElementById('regRoomCode').required = Boolean(state.requireRoomCode);
 
-  const tabToOpen = state.members.length === 0 ? 'register' : defaultTab;
+  const tabToOpen = state.members.length === 0 ? 'register' : cur ? defaultTab : 'existing';
   switchAuthTab(tabToOpen);
   modal.classList.remove('hidden');
 }
@@ -749,11 +784,12 @@ function closeAuthModal() {
 }
 
 function switchAuthTab(tab) {
-  const isExisting = tab === 'existing';
-  document.getElementById('authTabExisting').classList.toggle('active', isExisting);
-  document.getElementById('authTabRegister').classList.toggle('active', !isExisting);
-  document.getElementById('loginForm').classList.toggle('hidden', !isExisting);
-  document.getElementById('registerForm').classList.toggle('hidden', isExisting);
+  document.getElementById('authTabAvatar').classList.toggle('active', tab === 'avatar');
+  document.getElementById('authTabExisting').classList.toggle('active', tab === 'existing');
+  document.getElementById('authTabRegister').classList.toggle('active', tab === 'register');
+  document.getElementById('avatarUpdateForm').classList.toggle('hidden', tab !== 'avatar');
+  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'existing');
+  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
 }
 
 function switchMainTab(tabName) {
@@ -866,6 +902,25 @@ function bindEvents() {
     }
   });
 
+  // 초대권 게이트: 프로필 사진 업로드/초기화
+  document.getElementById('gateRegAvatarInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressAvatarFile(file);
+      state.pendingGateAvatar = dataUrl;
+      setPreviewBox('gateRegAvatarPreview', dataUrl, '🧙');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('gateRegAvatarClear').addEventListener('click', () => {
+    state.pendingGateAvatar = '';
+    document.getElementById('gateRegAvatarInput').value = '';
+    setPreviewBox('gateRegAvatarPreview', '', '🧙');
+  });
+
   // 초대권 게이트: 초대권 첫 등록
   document.getElementById('gateRegisterForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -883,8 +938,10 @@ function bindEvents() {
         name,
         pin,
         targetScore,
+        avatar_data: state.pendingGateAvatar,
       });
       saveAuth(res.member.member_id, pin, inviteCode);
+      state.pendingGateAvatar = '';
       document.getElementById('gateRegPin').value = '';
       const ok = await refreshData(true);
       if (ok) {
@@ -901,8 +958,52 @@ function bindEvents() {
     if (e.target.id === 'authModal') closeAuthModal();
   });
 
+  document.getElementById('authTabAvatar').addEventListener('click', () => switchAuthTab('avatar'));
   document.getElementById('authTabExisting').addEventListener('click', () => switchAuthTab('existing'));
   document.getElementById('authTabRegister').addEventListener('click', () => switchAuthTab('register'));
+
+  // 모달: 내 프로필 사진 변경
+  document.getElementById('modalAvatarInput').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressAvatarFile(file);
+      state.pendingModalAvatar = dataUrl;
+      setPreviewBox('modalAvatarPreview', dataUrl, '🧙');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  document.getElementById('modalAvatarClear').addEventListener('click', () => {
+    state.pendingModalAvatar = '';
+    document.getElementById('modalAvatarInput').value = '';
+    setPreviewBox('modalAvatarPreview', '', '🧙');
+  });
+
+  document.getElementById('avatarUpdateForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.currentUser || !getCurrentMember()) {
+      showToast('먼저 로그인해 주세요.', true);
+      return;
+    }
+    setLoading(true);
+    try {
+      await postAction({
+        action: 'updateAvatar',
+        member_id: state.currentUser.member_id,
+        pin: state.currentUser.pin,
+        avatar_data: state.pendingModalAvatar,
+      });
+      closeAuthModal();
+      await refreshData(true);
+      showToast('🖼️ 프로필 사진이 저장되었습니다!');
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      setLoading(false);
+    }
+  });
 
   // 길드 전광판 히스토리 토글
   document.getElementById('toggleMsgHistoryBtn').addEventListener('click', () => {

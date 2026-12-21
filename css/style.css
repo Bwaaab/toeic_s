@@ -385,11 +385,124 @@ body {
   font-size: 0.86rem;
 }
 
-/* 길드 전광판 (RPG 대화창) */
+/* 1단 50:50 분할 (왼쪽 랭킹 / 오른쪽 길드 전광판) */
+.top-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.ranking-panel,
 .shoutbox-panel {
   border-color: #3f5585;
   background: linear-gradient(180deg, #16213a 0%, #121a2e 100%);
-  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.compact-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compact-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #0c1324;
+  border: 1.5px solid #2b3e66;
+  border-radius: 5px;
+  padding: 8px 11px;
+}
+
+.compact-rank-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.compact-rank-name {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-rank-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+}
+
+/* 일퀘 가로 3칸 */
+.quest-list-horizontal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 프로필 사진 업로드 & 아바타 이미지 */
+.avatar-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+}
+
+.avatar-preview-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  border: 2px solid var(--border-bright);
+  background: #1a2742;
+  display: grid;
+  place-items: center;
+  font-size: 1.7rem;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar-preview-box img,
+.avatar-pixel img,
+.avatar-mini-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatar-mini {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatar-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .shoutbox-top {
@@ -640,6 +753,7 @@ body {
   font-size: 1.35rem;
   display: grid;
   place-items: center;
+  overflow: hidden;
   flex-shrink: 0;
 }
 
@@ -1519,6 +1633,8 @@ textarea {
 
 /* 반응형 (아이패드 세로 & 모바일) */
 @media (max-width: 960px) {
+  .top-split-grid,
+  .quest-list-horizontal,
   .hero-grid,
   .charts-grid,
   .form-layout {
