@@ -1638,6 +1638,85 @@ textarea {
   color: var(--gold);
 }
 
+/* 모바일 앱 설치 팝업 */
+.install-modal-card {
+  max-width: 400px;
+  border-color: rgba(250, 204, 21, 0.55);
+  background: linear-gradient(180deg, #16223d 0%, #10182b 100%);
+}
+
+.install-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.install-app-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  border: 2px solid rgba(250, 204, 21, 0.5);
+  box-shadow: 0 3px 0 #070b14;
+  flex-shrink: 0;
+}
+
+.install-hero h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #f8fafc;
+}
+
+.install-sub {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.install-body {
+  margin-bottom: 14px;
+}
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.install-step-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-input);
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  font-size: 0.86rem;
+  color: #e2e8f0;
+}
+
+.install-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: var(--gold);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.install-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(46, 63, 99, 0.65);
+}
+
 .form-hint {
   margin: 0;
   font-size: 0.8rem;

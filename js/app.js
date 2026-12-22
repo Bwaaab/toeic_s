@@ -5,6 +5,10 @@ import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
+const INSTALL_DISMISSED_KEY = 'toeic_install_dismissed_v1';
+
+let deferredInstallPrompt = null;
+let installPopupShownThisSession = false;
 
 function saveCache() {
   try {
@@ -196,6 +200,107 @@ function showInviteGate() {
 function showAppShell() {
   document.getElementById('inviteGate').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
+  maybeShowInstallPopup();
+}
+
+function getMobileInstallEnv() {
+  const ua = navigator.userAgent || '';
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  const isIOS =
+    /iPad|iPhone|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isKakao = /KAKAOTALK/i.test(ua);
+  const isMobile = isIOS || isAndroid || /Mobi|Tablet/i.test(ua);
+  return { isStandalone, isIOS, isAndroid, isKakao, isMobile };
+}
+
+function renderInstallModalBody() {
+  const body = document.getElementById('installModalBody');
+  if (!body) return;
+  const { isIOS, isKakao } = getMobileInstallEnv();
+
+  if (deferredInstallPrompt) {
+    body.innerHTML = `
+      <button id="installNativeBtn" type="button" class="btn btn-gold btn-lg btn-block pixel-font">
+        ⬇️ 바로 설치하기
+      </button>
+    `;
+    document.getElementById('installNativeBtn').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      closeInstallModal();
+      if (choice && choice.outcome === 'accepted') {
+        localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+        showToast('📱 홈 화면에 설치되었습니다!');
+      }
+    });
+    return;
+  }
+
+  if (isKakao) {
+    body.innerHTML = `
+      <div class="install-steps">
+        <div class="install-step-item">
+          <span class="install-step-num pixel-font">1</span>
+          <span>카카오톡 화면 우측 하단 <strong>⋮</strong> → <strong>다른 브라우저로 열기</strong></span>
+        </div>
+        <div class="install-step-item">
+          <span class="install-step-num pixel-font">2</span>
+          <span>${isIOS ? 'Safari에서 <strong>공유(⬆️) → 홈 화면에 추가</strong>' : 'Chrome에서 <strong>바로 설치하기</strong> 누르기'}</span>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (isIOS) {
+    body.innerHTML = `
+      <div class="install-steps">
+        <div class="install-step-item">
+          <span class="install-step-num pixel-font">1</span>
+          <span>Safari ${window.innerWidth >= 700 ? '상단' : '하단'}의 <strong>공유 버튼 (⬆️)</strong> 누르기</span>
+        </div>
+        <div class="install-step-item">
+          <span class="install-step-num pixel-font">2</span>
+          <span>메뉴를 올려서 <strong>홈 화면에 추가 ➕</strong> 선택</span>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  body.innerHTML = `
+    <div class="install-steps">
+      <div class="install-step-item">
+        <span class="install-step-num pixel-font">1</span>
+        <span>브라우저 우측 상단 <strong>메뉴 (⋮)</strong> 누르기</span>
+      </div>
+      <div class="install-step-item">
+        <span class="install-step-num pixel-font">2</span>
+        <span><strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong> 선택</span>
+      </div>
+    </div>
+  `;
+}
+
+function maybeShowInstallPopup() {
+  if (installPopupShownThisSession) return;
+  if (localStorage.getItem(INSTALL_DISMISSED_KEY) === '1') return;
+  const env = getMobileInstallEnv();
+  if (!env.isMobile || env.isStandalone) return;
+
+  installPopupShownThisSession = true;
+  renderInstallModalBody();
+  document.getElementById('installModal').classList.remove('hidden');
+}
+
+function closeInstallModal() {
+  document.getElementById('installModal').classList.add('hidden');
 }
 
 function switchGateTab(tab) {
@@ -1033,6 +1138,31 @@ function bindEvents() {
     }
   });
 
+  // 모바일 설치 팝업 닫기
+  document.getElementById('installLaterBtn').addEventListener('click', closeInstallModal);
+  document.getElementById('installNeverBtn').addEventListener('click', () => {
+    localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+    closeInstallModal();
+  });
+  document.getElementById('installModal').addEventListener('click', (e) => {
+    if (e.target.id === 'installModal') closeInstallModal();
+  });
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const modal = document.getElementById('installModal');
+    if (modal && !modal.classList.contains('hidden')) {
+      renderInstallModalBody();
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+    closeInstallModal();
+  });
+
   // 길드 전광판 메시지 전송 (낙관적 즉시 반영, 스피너 없음)
   document.getElementById('messageForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1334,6 +1464,9 @@ function bindEvents() {
 }
 
 async function init() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
   const today = getTodayStr();
   document.getElementById('logDate').value = today;
   document.getElementById('mockDate').value = today;

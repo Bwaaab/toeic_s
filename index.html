@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="별빛토익길드" />
   <meta name="theme-color" content="#0B1120" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>겨울방학 토익 끝장 스터디</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <link
@@ -478,6 +481,26 @@
         </div>
         <button type="submit" class="btn btn-gold btn-block pixel-font">길드 가입하기 ✨</button>
       </form>
+    </div>
+  </div>
+
+  <!-- 모바일 앱 설치 안내 팝업 (로그인 후 모바일에서만 표시) -->
+  <div id="installModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal-card rpg-box install-modal-card">
+      <div class="install-hero">
+        <img src="icons/icon-192.png" alt="별빛토익길드 아이콘" class="install-app-icon" />
+        <div>
+          <h2 id="installModalTitle" class="pixel-font">📱 홈 화면에 앱으로 설치</h2>
+          <p class="install-sub">주소 입력 없이 아이콘 한 번으로 바로 입장!</p>
+        </div>
+      </div>
+
+      <div id="installModalBody" class="install-body"></div>
+
+      <div class="install-footer">
+        <button id="installLaterBtn" type="button" class="btn btn-ghost btn-sm">나중에</button>
+        <button id="installNeverBtn" type="button" class="btn btn-danger-ghost">다시 보지 않기</button>
+      </div>
     </div>
   </div>
 
