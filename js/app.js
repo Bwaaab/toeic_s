@@ -1,7 +1,7 @@
-import { CONFIG } from './config.js?v=20261222a';
-import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222a';
-import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222a';
-import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222a';
+import { CONFIG } from './config.js?v=20261222b';
+import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222b';
+import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222b';
+import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222b';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
@@ -213,8 +213,25 @@ function getMobileInstallEnv() {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
   const isKakao = /KAKAOTALK/i.test(ua);
-  const isMobile = isIOS || isAndroid || /Mobi|Tablet/i.test(ua);
+  const isTouch =
+    window.matchMedia('(pointer: coarse)').matches ||
+    (navigator.maxTouchPoints || 0) > 0;
+  const isMobile =
+    isIOS || isAndroid || /Mobi|Tablet/i.test(ua) || (isTouch && window.innerWidth <= 1180);
   return { isStandalone, isIOS, isAndroid, isKakao, isMobile };
+}
+
+function updateInstallHeaderButton() {
+  const btn = document.getElementById('installHeaderBtn');
+  if (!btn) return;
+  const env = getMobileInstallEnv();
+  const shouldShow = !env.isStandalone && (env.isMobile || Boolean(deferredInstallPrompt));
+  btn.classList.toggle('hidden', !shouldShow);
+}
+
+function openInstallModal() {
+  renderInstallModalBody();
+  document.getElementById('installModal').classList.remove('hidden');
 }
 
 function renderInstallModalBody() {
@@ -289,14 +306,14 @@ function renderInstallModalBody() {
 }
 
 function maybeShowInstallPopup() {
+  updateInstallHeaderButton();
   if (installPopupShownThisSession) return;
   if (localStorage.getItem(INSTALL_DISMISSED_KEY) === '1') return;
   const env = getMobileInstallEnv();
-  if (!env.isMobile || env.isStandalone) return;
+  if ((!env.isMobile && !deferredInstallPrompt) || env.isStandalone) return;
 
   installPopupShownThisSession = true;
-  renderInstallModalBody();
-  document.getElementById('installModal').classList.remove('hidden');
+  openInstallModal();
 }
 
 function closeInstallModal() {
@@ -1129,7 +1146,8 @@ function bindEvents() {
     }
   });
 
-  // 모바일 설치 팝업 닫기
+  // 모바일 설치 팝업 열기/닫기
+  document.getElementById('installHeaderBtn').addEventListener('click', openInstallModal);
   document.getElementById('installLaterBtn').addEventListener('click', closeInstallModal);
   document.getElementById('installNeverBtn').addEventListener('click', () => {
     localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
@@ -1142,9 +1160,18 @@ function bindEvents() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
+    updateInstallHeaderButton();
+    const shell = document.getElementById('appShell');
     const modal = document.getElementById('installModal');
     if (modal && !modal.classList.contains('hidden')) {
       renderInstallModalBody();
+    } else if (
+      shell &&
+      !shell.classList.contains('hidden') &&
+      !installPopupShownThisSession &&
+      localStorage.getItem(INSTALL_DISMISSED_KEY) !== '1'
+    ) {
+      maybeShowInstallPopup();
     }
   });
 
@@ -1152,6 +1179,7 @@ function bindEvents() {
     deferredInstallPrompt = null;
     localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
     closeInstallModal();
+    updateInstallHeaderButton();
   });
 
   // 길드 전광판 메시지 전송 (낙관적 즉시 반영, 스피너 없음)
