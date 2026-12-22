@@ -188,11 +188,33 @@ export function computeMemberRpgProfile({
   const firstScore = myMocks.length ? Number(myMocks[0].total_score) || 0 : 0;
   const tier = getTierByScore(bestScore);
 
-  // 3) 최대 연속 출석(streak은 현재 연속 + 과거 최대 모두 체크할 수 있게 단순화)
+  // 3) 역대 최대 연속 출석일 계산 (한 번 딴 스트릭 업적은 영구 유지)
+  const goalDates = Array.from(
+    new Set(
+      myLogs
+        .filter((l) => (Number(l.study_minutes) || 0) >= dailyGoalMinutes && l.date)
+        .map((l) => l.date)
+    )
+  ).sort();
+
+  let maxStreak = streak;
+  let run = 0;
+  let prevTime = null;
+  for (const dStr of goalDates) {
+    const t = new Date(`${dStr}T00:00:00`).getTime();
+    if (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) {
+      run++;
+    } else {
+      run = 1;
+    }
+    if (run > maxStreak) maxStreak = run;
+    prevTime = t;
+  }
+
   const unlockedIds = new Set();
   if (myLogs.some((l) => (Number(l.study_minutes) || 0) > 0)) unlockedIds.add('first_step');
-  if (streak >= 3) unlockedIds.add('streak_3');
-  if (streak >= 7) unlockedIds.add('streak_7');
+  if (maxStreak >= 3) unlockedIds.add('streak_3');
+  if (maxStreak >= 7) unlockedIds.add('streak_7');
   if (totalMinutes >= 600) unlockedIds.add('hours_10');
   if (totalMinutes >= 1800) unlockedIds.add('hours_30');
   if (vocabCount >= 5) unlockedIds.add('vocab_5');

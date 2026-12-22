@@ -1,7 +1,7 @@
-import { CONFIG } from './config.js?v=20261222b';
-import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222b';
-import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222b';
-import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222b';
+import { CONFIG } from './config.js?v=20261222e';
+import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222e';
+import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222e';
+import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222e';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
@@ -9,6 +9,7 @@ const INSTALL_DISMISSED_KEY = 'toeic_install_dismissed_v1';
 
 let deferredInstallPrompt = null;
 let installPopupShownThisSession = false;
+let lastSilentSyncAt = 0;
 
 function saveCache() {
   try {
@@ -404,19 +405,28 @@ function getAllMemberProfiles() {
   });
 }
 
+function getNextExamDateStr() {
+  const todayStr = getTodayStr();
+  const list = Array.isArray(CONFIG.OFFICIAL_EXAM_DATES) ? CONFIG.OFFICIAL_EXAM_DATES : [];
+  const next = list.find((d) => d >= todayStr);
+  return next || CONFIG.TARGET_EXAM_DATE;
+}
+
 function updateHeaderMeta() {
   document.getElementById('studyTitle').textContent = CONFIG.STUDY_TITLE;
   document.title = CONFIG.STUDY_TITLE;
 
-  const target = new Date(`${CONFIG.TARGET_EXAM_DATE}T00:00:00`);
+  const nextExamDate = getNextExamDateStr();
+  const target = new Date(`${nextExamDate}T00:00:00`);
   const today = new Date(`${getTodayStr()}T00:00:00`);
   const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  const shortDate = nextExamDate.slice(5).replace('-', '/');
   const ddayEl = document.getElementById('ddayBadge');
   if (diffDays > 0) {
-    ddayEl.textContent = `D-${diffDays}`;
-    ddayEl.title = `목표 시험일: ${CONFIG.TARGET_EXAM_DATE}`;
+    ddayEl.textContent = `D-${diffDays} (${shortDate})`;
+    ddayEl.title = `다음 토익 정기시험: ${nextExamDate}`;
   } else if (diffDays === 0) {
-    ddayEl.textContent = '🔥 D-Day';
+    ddayEl.textContent = `🔥 D-Day (${shortDate})`;
   } else {
     ddayEl.textContent = `D+${Math.abs(diffDays)}`;
   }
@@ -426,10 +436,10 @@ function updateHeaderMeta() {
   if (isDemoMode()) {
     modeBadge.textContent = '데모';
     modeBadge.className = 'badge badge-warning';
+    modeBadge.classList.remove('hidden');
     demoBanner.classList.remove('hidden');
   } else {
-    modeBadge.textContent = '실시간 연동';
-    modeBadge.className = 'badge badge-success';
+    modeBadge.classList.add('hidden');
     demoBanner.classList.add('hidden');
   }
 }
@@ -703,10 +713,10 @@ function renderMocksSection(profiles) {
       return `
         <div class="progress-item">
           <div class="progress-head">
-            <span>
-              <span style="margin-right:5px;">${p.avatar}</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span class="avatar-mini" style="width:24px; height:24px; font-size:0.75rem; background:${escapeHtml(p.member.color)}">${renderAvatarHtml(p.member, p.avatar)}</span>
               ${escapeHtml(p.member.name)}
-              <span class="tier-pill pixel-font" style="margin-left:6px; color:${p.tier.color}; background:${p.tier.bg};">${p.tier.icon} ${p.tier.name}</span>
+              <span class="tier-pill pixel-font" style="color:${p.tier.color}; background:${p.tier.bg};">${p.tier.icon} ${p.tier.name}</span>
             </span>
             <span>${p.bestScore ? `${p.bestScore}점` : '미응시'} / ${p.member.target_score}점 (${pct}%)</span>
           </div>
@@ -1180,6 +1190,16 @@ function bindEvents() {
     localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
     closeInstallModal();
     updateInstallHeaderButton();
+  });
+
+  // 앱/탭으로 복귀 시 조용히 백그라운드 동기화 (최소 30초 간격)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!state.currentUser || !state.currentUser.inviteCode) return;
+    const now = Date.now();
+    if (now - lastSilentSyncAt < 30000) return;
+    lastSilentSyncAt = now;
+    refreshData(true);
   });
 
   // 길드 전광판 메시지 전송 (낙관적 즉시 반영, 스피너 없음)

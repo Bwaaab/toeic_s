@@ -1,17 +1,40 @@
 /**
  * 토익 스터디 대시보드 설정 파일
- *
- * 구글 시트 연동 방법:
- * 1. `apps-script/Code.gs`를 구글 시트 Apps Script에 배포합니다.
- * 2. 발급된 웹 앱 URL (https://script.google.com/macros/s/.../exec)을
- *    아래 APPS_SCRIPT_URL에 붙여넣고 저장 후 GitHub에 push하세요.
- *
- * APPS_SCRIPT_URL이 비어 있으면 자동으로 [데모 모드]로 동작합니다.
  */
 export const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxYPcXrtGVUyFULhaYUzxPgx0T6hRyJMi-7acQOlGSxPlfdLwRD3W4se38BJK5uWY2P/exec',
   STUDY_TITLE: '토익 스터디',
-  TARGET_EXAM_DATE: '2027-02-21',
+  // 공식 YBM 토익 정기시험 일정 (https://m.exam.toeic.co.kr/receipt/examSchList.php 기준)
+  OFFICIAL_EXAM_DATES: [
+    '2026-12-27',
+    '2027-01-16',
+    '2027-01-31',
+    '2027-02-14',
+    '2027-02-21',
+    '2027-02-28',
+    '2027-03-14',
+    '2027-03-28',
+    '2027-04-11',
+    '2027-04-25',
+    '2027-05-09',
+    '2027-05-30',
+    '2027-06-12',
+    '2027-06-27',
+    '2027-07-11',
+    '2027-07-25',
+    '2027-08-08',
+    '2027-08-22',
+    '2027-08-29',
+    '2027-09-12',
+    '2027-09-26',
+    '2027-10-17',
+    '2027-10-31',
+    '2027-11-14',
+    '2027-11-28',
+    '2027-12-12',
+    '2027-12-25',
+  ],
+  TARGET_EXAM_DATE: '2026-12-27',
   DAILY_GOAL_MINUTES: 120,
   REQUIRE_ROOM_CODE: true,
   DEMO_ROOM_CODE: 'toeic2026',
