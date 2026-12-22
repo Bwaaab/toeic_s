@@ -191,16 +191,27 @@ body {
 }
 
 .brand-icon {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 6px;
-  background: #1d2b4a;
+  background: #0b1120;
   border: 2px solid var(--border-bright);
   box-shadow: 0 3px 0 #070b14;
   display: grid;
   place-items: center;
-  font-size: 22px;
+  overflow: hidden;
   flex-shrink: 0;
+}
+
+.brand-icon-img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand-title {
@@ -1779,22 +1790,60 @@ textarea {
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 680px) {
   .header-inner {
-    padding: 12px 14px 8px;
+    padding: 10px 14px 8px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .brand-group {
+    flex: 1 1 auto;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-title {
+    font-size: 1.05rem;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  .btn-icon {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    font-size: 0.98rem;
+  }
+  .btn-profile {
+    padding: 5px 10px;
+    min-height: 34px;
+    font-size: 0.84rem;
+    max-width: 155px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tab-nav {
+    padding: 0 10px;
+    gap: 2px;
+  }
+  .tab-btn {
+    font-size: 0.84rem;
+    padding: 9px 10px;
   }
   .main-content {
-    padding: 14px 14px 48px;
+    padding: 14px 12px 48px;
+  }
+  .rpg-box {
+    padding: 14px;
   }
   .stepper-grid,
   .form-row-2,
   .score-inputs-row {
     grid-template-columns: 1fr;
   }
-  .shoutbox-form {
-    flex-direction: column;
-  }
-  .brand-title {
-    font-size: 1rem;
+  .stepper-grid-2 {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

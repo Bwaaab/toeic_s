@@ -10,7 +10,7 @@
  */
 export const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxYPcXrtGVUyFULhaYUzxPgx0T6hRyJMi-7acQOlGSxPlfdLwRD3W4se38BJK5uWY2P/exec',
-  STUDY_TITLE: '겨울방학 토익 끝장 스터디',
+  STUDY_TITLE: '토익 스터디',
   TARGET_EXAM_DATE: '2027-02-21',
   DAILY_GOAL_MINUTES: 120,
   REQUIRE_ROOM_CODE: true,

@@ -396,9 +396,10 @@ function updateHeaderMeta() {
   const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
   const ddayEl = document.getElementById('ddayBadge');
   if (diffDays > 0) {
-    ddayEl.textContent = `D-${diffDays} (${CONFIG.TARGET_EXAM_DATE})`;
+    ddayEl.textContent = `D-${diffDays}`;
+    ddayEl.title = `목표 시험일: ${CONFIG.TARGET_EXAM_DATE}`;
   } else if (diffDays === 0) {
-    ddayEl.textContent = '🔥 시험 D-Day!';
+    ddayEl.textContent = '🔥 D-Day';
   } else {
     ddayEl.textContent = `D+${Math.abs(diffDays)}`;
   }
@@ -406,11 +407,11 @@ function updateHeaderMeta() {
   const modeBadge = document.getElementById('modeBadge');
   const demoBanner = document.getElementById('demoBanner');
   if (isDemoMode()) {
-    modeBadge.textContent = '데모 모드';
+    modeBadge.textContent = '데모';
     modeBadge.className = 'badge badge-warning';
     demoBanner.classList.remove('hidden');
   } else {
-    modeBadge.textContent = '실시간 길드 연동';
+    modeBadge.textContent = '실시간 연동';
     modeBadge.className = 'badge badge-success';
     demoBanner.classList.add('hidden');
   }
@@ -1020,7 +1021,7 @@ function bindEvents() {
       document.getElementById('gateLoginPin').value = '';
       const ok = await refreshData(true);
       if (ok) {
-        showToast(`🚪 ${res.member.name}님, 별빛 길드에 입장했습니다!`);
+        showToast(`🚪 ${res.member.name}님, 토익 스터디에 입장했습니다!`);
       }
     } catch (err) {
       showToast(err.message, true);
@@ -1072,7 +1073,7 @@ function bindEvents() {
       document.getElementById('gateRegPin').value = '';
       const ok = await refreshData(true);
       if (ok) {
-        showToast(`✨ ${res.member.name}님이 별빛 길드에 합류했습니다!`);
+        showToast(`✨ ${res.member.name}님이 토익 스터디에 합류했습니다!`);
       }
     } catch (err) {
       showToast(err.message, true);
@@ -1248,7 +1249,7 @@ function bindEvents() {
       saveAuth(res.member.member_id, pin);
       closeAuthModal();
       renderAll();
-      showToast(`⚔️ ${res.member.name}님, 별빛 길드에 오신 것을 환영합니다!`);
+      showToast(`⚔️ ${res.member.name}님, 토익 스터디에 오신 것을 환영합니다!`);
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -1277,7 +1278,7 @@ function bindEvents() {
       saveAuth(res.member.member_id, pin, roomCode);
       closeAuthModal();
       await refreshData(true);
-      showToast(`✨ ${res.member.name}님이 별빛 길드에 합류했습니다!`);
+      showToast(`✨ ${res.member.name}님이 토익 스터디에 합류했습니다!`);
     } catch (err) {
       showToast(err.message, true);
     } finally {

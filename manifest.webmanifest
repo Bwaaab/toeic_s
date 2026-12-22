@@ -1,7 +1,7 @@
 {
-  "name": "겨울방학 토익 끝장 스터디",
-  "short_name": "별빛토익길드",
-  "description": "친구들과 함께하는 밤하늘 픽셀 RPG 토익 스터디",
+  "name": "토익 스터디",
+  "short_name": "토익 스터디",
+  "description": "친구들과 함께하는 토익 스터디",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
