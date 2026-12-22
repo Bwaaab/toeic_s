@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js';
+import { CONFIG } from './config.js?v=20261222a';
 
 const DEMO_STORAGE_KEY = 'toeic_study_demo_db_v1';
 

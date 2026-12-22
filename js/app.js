@@ -1,7 +1,7 @@
-import { CONFIG } from './config.js';
-import { fetchAllData, postAction, isDemoMode } from './api.js';
-import { renderStudyTimeChart, renderMockScoreChart } from './charts.js';
-import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js';
+import { CONFIG } from './config.js?v=20261222a';
+import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222a';
+import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222a';
+import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222a';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
