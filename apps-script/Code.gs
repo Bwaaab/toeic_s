@@ -40,6 +40,7 @@ const SHEET_SCHEMAS = {
     'part5_count',
     'memo',
     'updated_at',
+    'tos_sets',
   ],
   MockExams: [
     'exam_id',
@@ -215,6 +216,7 @@ function doGet(e) {
         lc_sets: Number(d.lc_sets) || 0,
         rc_sets: Number(d.rc_sets) || 0,
         part5_count: Number(d.part5_count) || 0,
+        tos_sets: Number(d.tos_sets) || 0,
         memo: String(d.memo || ''),
         updated_at: formatTimestampValue_(d.updated_at),
       };
@@ -431,6 +433,7 @@ function doPost(e) {
       const lcSets = Math.max(0, Number(payload.lc_sets) || 0);
       const rcSets = Math.max(0, Number(payload.rc_sets) || 0);
       const part5Count = Math.max(0, Number(payload.part5_count) || 0);
+      const tosSets = Math.max(0, Number(payload.tos_sets) || 0);
       const memo = String(payload.memo || '').trim().slice(0, 300);
 
       const sheet = ss.getSheetByName('DailyLogs');
@@ -440,7 +443,7 @@ function doPost(e) {
       });
 
       if (match) {
-        sheet.getRange(match._rowIndex, 1, 1, 10).setValues([[
+        sheet.getRange(match._rowIndex, 1, 1, 11).setValues([[
           match.log_id,
           "'" + dateStr,
           payload.member_id,
@@ -451,6 +454,7 @@ function doPost(e) {
           part5Count,
           memo,
           nowIso,
+          tosSets,
         ]]);
         return jsonResponse_({ ok: true, log_id: match.log_id, updated: true });
       } else {
@@ -466,6 +470,7 @@ function doPost(e) {
           part5Count,
           memo,
           nowIso,
+          tosSets,
         ]);
         return jsonResponse_({ ok: true, log_id: logId, updated: false });
       }

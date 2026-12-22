@@ -33,7 +33,8 @@ export const ACHIEVEMENT_CATALOG = [
   { id: 'hours_10', icon: '⏳', name: '10시간 수련생', desc: '누적 공부 10시간 달성' },
   { id: 'hours_30', icon: '🌙', name: '밤하늘의 현자', desc: '누적 공부 30시간 달성' },
   { id: 'vocab_5', icon: '📖', name: '단어 수집가', desc: '영단어 암기 5회 완료' },
-  { id: 'sets_10', icon: '🎧', name: '실전 10세트', desc: 'LC/RC 누적 10세트 돌파' },
+  { id: 'sets_10', icon: '🎧', name: '실전 10세트', desc: 'LC/RC/토스 누적 10세트 돌파' },
+  { id: 'tos_5', icon: '🎙️', name: '토스 스피커', desc: '토익 스피킹 누적 5세트 달성' },
   { id: 'first_mock', icon: '📜', name: '실전 입문자', desc: '첫 모의고사 점수 등록' },
   { id: 'score_up_50', icon: '📈', name: '점수 떡상', desc: '모의고사 최고점이 첫 시험보다 +50점 이상 상승' },
   { id: 'score_800', icon: '💠', name: '800 고지 점령', desc: '모의고사 800점 이상 달성' },
@@ -67,7 +68,9 @@ export function evaluateDailyQuests(log, dailyGoalMinutes = 120) {
   const mins = log ? Number(log.study_minutes) || 0 : 0;
   const vocab = log ? Boolean(log.vocab_done) : false;
   const solved = log
-    ? (Number(log.lc_sets) || 0) > 0 || (Number(log.rc_sets) || 0) > 0
+    ? (Number(log.lc_sets) || 0) > 0 ||
+      (Number(log.rc_sets) || 0) > 0 ||
+      (Number(log.tos_sets) || 0) > 0
     : false;
 
   const quests = [
@@ -160,15 +163,18 @@ export function computeMemberRpgProfile({
   let totalMinutes = 0;
   let vocabCount = 0;
   let totalSets = 0;
+  let tosTotal = 0;
 
   for (const log of myLogs) {
     const mins = Number(log.study_minutes) || 0;
+    const tos = Number(log.tos_sets) || 0;
     totalMinutes += mins;
     if (log.vocab_done) vocabCount++;
-    totalSets += (Number(log.lc_sets) || 0) + (Number(log.rc_sets) || 0);
+    tosTotal += tos;
+    totalSets += (Number(log.lc_sets) || 0) + (Number(log.rc_sets) || 0) + tos;
 
-    // 공부 1분당 1 EXP + 해당 날짜 일퀘 보상
-    totalExp += mins;
+    // 공부 1분당 1 EXP + 토스 1세트당 30 EXP + 해당 날짜 일퀘 보상
+    totalExp += mins + tos * 30;
     totalExp += evaluateDailyQuests(log, dailyGoalMinutes).questExp;
   }
 
@@ -219,6 +225,7 @@ export function computeMemberRpgProfile({
   if (totalMinutes >= 1800) unlockedIds.add('hours_30');
   if (vocabCount >= 5) unlockedIds.add('vocab_5');
   if (totalSets >= 10) unlockedIds.add('sets_10');
+  if (tosTotal >= 5) unlockedIds.add('tos_5');
   if (myMocks.length >= 1) unlockedIds.add('first_mock');
   if (myMocks.length >= 2 && bestScore - firstScore >= 50) unlockedIds.add('score_up_50');
   if (bestScore >= 800) unlockedIds.add('score_800');
@@ -239,6 +246,7 @@ export function computeMemberRpgProfile({
     totalMinutes,
     vocabCount,
     totalSets,
+    tosTotal,
     badges,
     unlockedCount: unlockedIds.size,
   };

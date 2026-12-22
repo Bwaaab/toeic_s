@@ -1,7 +1,7 @@
-import { CONFIG } from './config.js?v=20261222f';
-import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222f';
-import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222f';
-import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222f';
+import { CONFIG } from './config.js?v=20261222g';
+import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222g';
+import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222g';
+import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222g';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
@@ -648,6 +648,7 @@ function renderDashboard(profiles) {
               ${todayLog.vocab_done ? '<span class="stat-pill vocab-ok">📖 단어 ✓</span>' : ''}
               ${todayLog.lc_sets ? `<span class="stat-pill">🎧 LC ${todayLog.lc_sets}</span>` : ''}
               ${todayLog.rc_sets ? `<span class="stat-pill">📄 RC ${todayLog.rc_sets}</span>` : ''}
+              ${todayLog.tos_sets ? `<span class="stat-pill">🎙️ 토스 ${todayLog.tos_sets}</span>` : ''}
               ${todayQuest.allClear ? '<span class="stat-pill vocab-ok pixel-font">일퀘 ALL CLEAR</span>' : ''}
             </div>
             ${todayLog.memo ? `<p class="member-memo">${escapeHtml(todayLog.memo)}</p>` : ''}
@@ -712,7 +713,7 @@ function renderRecentFeed() {
       const name = m ? m.name : '알 수 없음';
       const color = m ? m.color : '#64748b';
       const q = evaluateDailyQuests(log, CONFIG.DAILY_GOAL_MINUTES);
-      const earnedExp = (Number(log.study_minutes) || 0) + q.questExp;
+      const earnedExp = (Number(log.study_minutes) || 0) + (Number(log.tos_sets) || 0) * 30 + q.questExp;
       return `
         <div class="feed-item">
           <div class="feed-top">
@@ -724,7 +725,7 @@ function renderRecentFeed() {
             <span class="feed-meta">${escapeHtml(log.date)}</span>
           </div>
           <div class="feed-meta">
-            ⏱ ${formatMinutes(log.study_minutes)} · ${log.vocab_done ? '단어 ✓ · ' : ''}LC ${log.lc_sets} · RC ${log.rc_sets}
+            ⏱ ${formatMinutes(log.study_minutes)} · ${log.vocab_done ? '단어 ✓ · ' : ''}LC ${log.lc_sets} · RC ${log.rc_sets}${log.tos_sets ? ` · 토스 ${log.tos_sets}` : ''}
           </div>
           ${log.memo ? `<div style="margin-top:6px; font-size:0.85rem; color:#e2e8f0;">${escapeHtml(log.memo)}</div>` : ''}
         </div>
@@ -905,6 +906,7 @@ function prefillDailyLogForm() {
   const vocabInput = document.getElementById('vocabDone');
   const lcInput = document.getElementById('lcSets');
   const rcInput = document.getElementById('rcSets');
+  const tosInput = document.getElementById('tosSets');
   const memoInput = document.getElementById('logMemo');
 
   if (!member) return;
@@ -916,12 +918,14 @@ function prefillDailyLogForm() {
     vocabInput.checked = Boolean(existing.vocab_done);
     lcInput.value = existing.lc_sets;
     rcInput.value = existing.rc_sets;
+    tosInput.value = existing.tos_sets || 0;
     memoInput.value = existing.memo || '';
   } else {
     minInput.value = 0;
     vocabInput.checked = false;
     lcInput.value = 0;
     rcInput.value = 0;
+    tosInput.value = 0;
     memoInput.value = '';
   }
   updateHoursPreview();
@@ -1388,6 +1392,7 @@ function bindEvents() {
       lc_sets: Number(document.getElementById('lcSets').value) || 0,
       rc_sets: Number(document.getElementById('rcSets').value) || 0,
       part5_count: 0,
+      tos_sets: Number(document.getElementById('tosSets').value) || 0,
       memo: document.getElementById('logMemo').value.trim(),
     };
 
@@ -1406,6 +1411,7 @@ function bindEvents() {
         lc_sets: payload.lc_sets,
         rc_sets: payload.rc_sets,
         part5_count: 0,
+        tos_sets: payload.tos_sets,
         memo: payload.memo,
         updated_at: new Date().toISOString(),
       };

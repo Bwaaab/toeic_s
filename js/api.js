@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=20261222f';
+import { CONFIG } from './config.js?v=20261222g';
 
 const DEMO_STORAGE_KEY = 'toeic_study_demo_db_v1';
 
@@ -235,6 +235,7 @@ function handleDemoPost(payload) {
       lc_sets: Number(payload.lc_sets) || 0,
       rc_sets: Number(payload.rc_sets) || 0,
       part5_count: Number(payload.part5_count) || 0,
+      tos_sets: Number(payload.tos_sets) || 0,
       memo: String(payload.memo || '').trim(),
       updated_at: new Date().toISOString(),
     };
