@@ -1,11 +1,12 @@
-import { CONFIG } from './config.js?v=20261222e';
-import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222e';
-import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222e';
-import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222e';
+import { CONFIG } from './config.js?v=20261222f';
+import { fetchAllData, postAction, isDemoMode } from './api.js?v=20261222f';
+import { renderStudyTimeChart, renderMockScoreChart } from './charts.js?v=20261222f';
+import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js?v=20261222f';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
 const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
 const INSTALL_DISMISSED_KEY = 'toeic_install_dismissed_v1';
+const EXAM_DATE_PREF_KEY = 'toeic_study_exam_dates_v1';
 
 let deferredInstallPrompt = null;
 let installPopupShownThisSession = false;
@@ -405,8 +406,44 @@ function getAllMemberProfiles() {
   });
 }
 
+function getLocalExamDatePref(memberId) {
+  if (!memberId) return '';
+  try {
+    const map = JSON.parse(localStorage.getItem(EXAM_DATE_PREF_KEY) || '{}');
+    return String(map[memberId] || '');
+  } catch (_) {
+    return '';
+  }
+}
+
+function setLocalExamDatePref(memberId, dateStr) {
+  if (!memberId) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(EXAM_DATE_PREF_KEY) || '{}');
+    map[memberId] = String(dateStr || '');
+    localStorage.setItem(EXAM_DATE_PREF_KEY, JSON.stringify(map));
+  } catch (_) {
+    // ignore
+  }
+}
+
+function formatExamOptionLabel(dateStr) {
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  const d = new Date(`${dateStr}T00:00:00`);
+  const dow = days[d.getDay()] || '';
+  return `${dateStr} (${dow})`;
+}
+
 function getNextExamDateStr() {
   const todayStr = getTodayStr();
+  const cur = getCurrentMember();
+  const customDate =
+    (cur && cur.target_exam_date) ||
+    (cur && getLocalExamDatePref(cur.member_id)) ||
+    '';
+  if (customDate && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
+    return customDate;
+  }
   const list = Array.isArray(CONFIG.OFFICIAL_EXAM_DATES) ? CONFIG.OFFICIAL_EXAM_DATES : [];
   const next = list.find((d) => d >= todayStr);
   return next || CONFIG.TARGET_EXAM_DATE;
@@ -911,6 +948,23 @@ function openAuthModal() {
   setPreviewBox('modalAvatarPreview', state.pendingModalAvatar, '🧙');
   document.getElementById('settingsName').value = cur.name || '';
   document.getElementById('settingsTarget').value = cur.target_score || 850;
+
+  // 공식 토익 시험 일정 드롭다운 채우기
+  const examSelect = document.getElementById('settingsExamDate');
+  const todayStr = getTodayStr();
+  const upcoming = (CONFIG.OFFICIAL_EXAM_DATES || []).filter((d) => d >= todayStr);
+  const currentSelected = cur.target_exam_date || getLocalExamDatePref(cur.member_id) || '';
+
+  const options = [
+    `<option value="">자동 (가장 가까운 공식 시험)</option>`,
+    ...upcoming.map((d) => `<option value="${d}">${formatExamOptionLabel(d)}</option>`),
+  ];
+  if (currentSelected && !upcoming.includes(currentSelected)) {
+    options.splice(1, 0, `<option value="${escapeHtml(currentSelected)}">${formatExamOptionLabel(currentSelected)}</option>`);
+  }
+  examSelect.innerHTML = options.join('');
+  examSelect.value = currentSelected;
+
   document.getElementById('authModal').classList.remove('hidden');
 }
 
@@ -1118,6 +1172,7 @@ function bindEvents() {
     }
     const newName = document.getElementById('settingsName').value.trim();
     const newTarget = Math.min(990, Math.max(200, Number(document.getElementById('settingsTarget').value) || 850));
+    const newExamDate = document.getElementById('settingsExamDate').value;
     if (!newName || newName.length > 15) {
       showToast('닉네임은 1~15자로 입력해 주세요.', true);
       return;
@@ -1127,11 +1182,14 @@ function bindEvents() {
       name: cur.name,
       target_score: cur.target_score,
       avatar_data: cur.avatar_data,
+      target_exam_date: cur.target_exam_date || '',
     };
 
     cur.name = newName;
     cur.target_score = newTarget;
     cur.avatar_data = state.pendingModalAvatar;
+    cur.target_exam_date = newExamDate;
+    setLocalExamDatePref(cur.member_id, newExamDate);
     closeAuthModal();
     saveCache();
     renderAll();
@@ -1144,12 +1202,15 @@ function bindEvents() {
         name: newName,
         target_score: newTarget,
         avatar_data: state.pendingModalAvatar,
+        target_exam_date: newExamDate,
       });
       showToast('⚙️ 프로필이 저장되었습니다!');
     } catch (err) {
       cur.name = prev.name;
       cur.target_score = prev.target_score;
       cur.avatar_data = prev.avatar_data;
+      cur.target_exam_date = prev.target_exam_date;
+      setLocalExamDatePref(cur.member_id, prev.target_exam_date);
       saveCache();
       renderAll();
       showToast(err.message, true);

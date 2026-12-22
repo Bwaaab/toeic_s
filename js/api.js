@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=20261222e';
+import { CONFIG } from './config.js?v=20261222f';
 
 const DEMO_STORAGE_KEY = 'toeic_study_demo_db_v1';
 
@@ -215,6 +215,7 @@ function handleDemoPost(payload) {
     m.name = name;
     m.target_score = Math.min(990, Math.max(200, Number(payload.target_score) || m.target_score || 850));
     m.avatar_data = String(payload.avatar_data || '');
+    m.target_exam_date = String(payload.target_exam_date || '');
     saveDemoDb(db);
     const { pin: _pin, ...publicMember } = m;
     return { ok: true, member: publicMember };

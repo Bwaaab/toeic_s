@@ -20,9 +20,9 @@
     rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css"
   />
-  <link rel="stylesheet" href="css/style.css?v=20261222e" />
+  <link rel="stylesheet" href="css/style.css?v=20261222f" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
-  <script type="module" src="js/app.js?v=20261222e"></script>
+  <script type="module" src="js/app.js?v=20261222f"></script>
 </head>
 <body>
   <div class="starfield" aria-hidden="true"></div>
@@ -457,6 +457,11 @@
             <label for="settingsTarget">🎯 목표 점수</label>
             <input id="settingsTarget" type="number" min="200" max="990" step="5" required />
           </div>
+        </div>
+
+        <div class="form-group">
+          <label for="settingsExamDate">📅 응시 목표 시험일 (D-Day 기준)</label>
+          <select id="settingsExamDate"></select>
         </div>
 
         <button type="submit" class="btn btn-gold btn-block pixel-font">💾 프로필 저장</button>

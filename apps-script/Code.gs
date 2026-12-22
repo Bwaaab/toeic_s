@@ -28,7 +28,7 @@ function isValidInviteCode_(code) {
 const TIMEZONE = 'Asia/Seoul';
 
 const SHEET_SCHEMAS = {
-  Members: ['member_id', 'name', 'pin', 'target_score', 'color', 'joined_at', 'avatar_data'],
+  Members: ['member_id', 'name', 'pin', 'target_score', 'color', 'joined_at', 'avatar_data', 'target_exam_date'],
   DailyLogs: [
     'log_id',
     'date',
@@ -201,6 +201,7 @@ function doGet(e) {
         color: String(m.color || '#4F46E5'),
         joined_at: formatTimestampValue_(m.joined_at),
         avatar_data: String(m.avatar_data || ''),
+        target_exam_date: formatDateValue_(m.target_exam_date),
       };
     });
 
@@ -310,7 +311,7 @@ function doPost(e) {
       const avatarData = sanitizeAvatarData_(payload.avatar_data);
 
       const sheet = ss.getSheetByName('Members');
-      sheet.appendRow([memberId, name, "'" + pin, targetScore, color, nowIso, avatarData]);
+      sheet.appendRow([memberId, name, "'" + pin, targetScore, color, nowIso, avatarData, '']);
 
       return jsonResponse_({
         ok: true,
@@ -383,6 +384,7 @@ function doPost(e) {
       const name = String(payload.name || '').trim();
       const targetScore = Math.min(990, Math.max(200, Number(payload.target_score) || Number(m.target_score) || 850));
       const avatarData = sanitizeAvatarData_(payload.avatar_data);
+      const targetExamDate = formatDateValue_(payload.target_exam_date);
 
       if (!name || name.length > 15) {
         return jsonResponse_({ ok: false, error: '닉네임은 1~15자로 입력해 주세요.' });
@@ -401,6 +403,7 @@ function doPost(e) {
       sheet.getRange(m._rowIndex, 2).setValue(name);
       sheet.getRange(m._rowIndex, 4).setValue(targetScore);
       sheet.getRange(m._rowIndex, 7).setValue(avatarData);
+      sheet.getRange(m._rowIndex, 8).setValue(targetExamDate ? "'" + targetExamDate : '');
 
       return jsonResponse_({
         ok: true,
@@ -411,6 +414,7 @@ function doPost(e) {
           color: String(m.color || '#4F46E5'),
           joined_at: formatTimestampValue_(m.joined_at),
           avatar_data: avatarData,
+          target_exam_date: targetExamDate,
         },
       });
     }
