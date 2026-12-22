@@ -1243,6 +1243,10 @@ textarea {
   gap: 10px;
 }
 
+.stepper-grid-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .stepper-box {
   background: var(--bg-input);
   border: 2px solid var(--border);

@@ -4,6 +4,47 @@ import { renderStudyTimeChart, renderMockScoreChart } from './charts.js';
 import { computeMemberRpgProfile, evaluateDailyQuests } from './rpg.js';
 
 const AUTH_STORAGE_KEY = 'toeic_study_current_user_v1';
+const CACHE_STORAGE_KEY = 'toeic_study_cache_v1';
+
+function saveCache() {
+  try {
+    localStorage.setItem(
+      CACHE_STORAGE_KEY,
+      JSON.stringify({
+        members: state.members,
+        dailyLogs: state.dailyLogs,
+        mockExams: state.mockExams,
+        messages: state.messages,
+        requireRoomCode: state.requireRoomCode,
+      })
+    );
+  } catch (_) {
+    // ignore quota errors
+  }
+}
+
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.members)) return false;
+    state.members = data.members;
+    state.dailyLogs = data.dailyLogs || [];
+    state.mockExams = data.mockExams || [];
+    state.messages = data.messages || [];
+    if (typeof data.requireRoomCode === 'boolean') {
+      state.requireRoomCode = data.requireRoomCode;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function clearCache() {
+  localStorage.removeItem(CACHE_STORAGE_KEY);
+}
 
 const state = {
   members: [],
@@ -437,7 +478,6 @@ function renderDashboard(profiles) {
               ${todayLog.vocab_done ? '<span class="stat-pill vocab-ok">📖 단어 ✓</span>' : ''}
               ${todayLog.lc_sets ? `<span class="stat-pill">🎧 LC ${todayLog.lc_sets}</span>` : ''}
               ${todayLog.rc_sets ? `<span class="stat-pill">📄 RC ${todayLog.rc_sets}</span>` : ''}
-              ${todayLog.part5_count ? `<span class="stat-pill">⚡ P5 ${todayLog.part5_count}</span>` : ''}
               ${todayQuest.allClear ? '<span class="stat-pill vocab-ok pixel-font">일퀘 ALL CLEAR</span>' : ''}
             </div>
             ${todayLog.memo ? `<p class="member-memo">${escapeHtml(todayLog.memo)}</p>` : ''}
@@ -514,7 +554,7 @@ function renderRecentFeed() {
             <span class="feed-meta">${escapeHtml(log.date)}</span>
           </div>
           <div class="feed-meta">
-            ⏱ ${formatMinutes(log.study_minutes)} · ${log.vocab_done ? '단어 ✓ · ' : ''}LC ${log.lc_sets} · RC ${log.rc_sets} · P5 ${log.part5_count}
+            ⏱ ${formatMinutes(log.study_minutes)} · ${log.vocab_done ? '단어 ✓ · ' : ''}LC ${log.lc_sets} · RC ${log.rc_sets}
           </div>
           ${log.memo ? `<div style="margin-top:6px; font-size:0.85rem; color:#e2e8f0;">${escapeHtml(log.memo)}</div>` : ''}
         </div>
@@ -696,7 +736,6 @@ function prefillDailyLogForm() {
   const vocabInput = document.getElementById('vocabDone');
   const lcInput = document.getElementById('lcSets');
   const rcInput = document.getElementById('rcSets');
-  const p5Input = document.getElementById('part5Count');
   const memoInput = document.getElementById('logMemo');
 
   if (!member) return;
@@ -708,14 +747,12 @@ function prefillDailyLogForm() {
     vocabInput.checked = Boolean(existing.vocab_done);
     lcInput.value = existing.lc_sets;
     rcInput.value = existing.rc_sets;
-    p5Input.value = existing.part5_count;
     memoInput.value = existing.memo || '';
   } else {
     minInput.value = 0;
     vocabInput.checked = false;
     lcInput.value = 0;
     rcInput.value = 0;
-    p5Input.value = 0;
     memoInput.value = '';
   }
   updateHoursPreview();
@@ -810,18 +847,23 @@ async function refreshData(silent = false) {
 
     if (!getMemberById(state.currentUser.member_id)) {
       clearAuth();
+      clearCache();
       showInviteGate();
       showToast('저장된 모험가 정보를 찾을 수 없습니다. 초대권으로 다시 입장해 주세요.', true);
       return false;
     }
 
+    saveCache();
     showAppShell();
     renderAll();
     return true;
   } catch (err) {
-    clearAuth();
-    showInviteGate();
-    showToast(err.message || '초대장 인증에 실패했습니다. 다시 입장해 주세요.', true);
+    if (!silent) {
+      clearAuth();
+      clearCache();
+      showInviteGate();
+      showToast(err.message || '초대장 인증에 실패했습니다. 다시 입장해 주세요.', true);
+    }
     return false;
   } finally {
     if (!silent) setLoading(false);
@@ -847,6 +889,7 @@ function bindEvents() {
   document.getElementById('logoutBtn').addEventListener('click', () => {
     if (!window.confirm('초대권 화면으로 나가시겠습니까?')) return;
     clearAuth();
+    clearCache();
     state.members = [];
     state.dailyLogs = [];
     state.mockExams = [];
@@ -963,11 +1006,18 @@ function bindEvents() {
 
   document.getElementById('avatarUpdateForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!state.currentUser || !getCurrentMember()) {
+    const cur = getCurrentMember();
+    if (!state.currentUser || !cur) {
       showToast('먼저 로그인해 주세요.', true);
       return;
     }
-    setLoading(true);
+    const prevAvatar = cur.avatar_data;
+    cur.avatar_data = state.pendingModalAvatar;
+    closeAuthModal();
+    saveCache();
+    renderAll();
+    showToast('🖼️ 프로필 사진을 저장 중...');
+
     try {
       await postAction({
         action: 'updateAvatar',
@@ -975,17 +1025,16 @@ function bindEvents() {
         pin: state.currentUser.pin,
         avatar_data: state.pendingModalAvatar,
       });
-      closeAuthModal();
-      await refreshData(true);
       showToast('🖼️ 프로필 사진이 저장되었습니다!');
     } catch (err) {
+      cur.avatar_data = prevAvatar;
+      saveCache();
+      renderAll();
       showToast(err.message, true);
-    } finally {
-      setLoading(false);
     }
   });
 
-  // 길드 전광판 메시지 전송
+  // 길드 전광판 메시지 전송 (낙관적 즉시 반영, 스피너 없음)
   document.getElementById('messageForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.currentUser || !getCurrentMember()) {
@@ -997,44 +1046,63 @@ function bindEvents() {
     const content = input.value.trim();
     if (!content) return;
 
-    setLoading(true);
+    const tempId = 'TEMP_' + Date.now();
+    const optimisticMsg = {
+      msg_id: tempId,
+      date: getTodayStr(),
+      member_id: state.currentUser.member_id,
+      content,
+      created_at: new Date().toISOString(),
+    };
+    state.messages.push(optimisticMsg);
+    input.value = '';
+    saveCache();
+    renderShoutbox();
+
     try {
-      await postAction({
+      const res = await postAction({
         action: 'addMessage',
         member_id: state.currentUser.member_id,
         pin: state.currentUser.pin,
         content,
       });
-      input.value = '';
-      await refreshData(true);
-      showToast('📢 메시지를 전송했습니다.');
+      if (res && res.msg_id) {
+        optimisticMsg.msg_id = res.msg_id;
+        saveCache();
+        renderShoutbox();
+      }
     } catch (err) {
+      state.messages = state.messages.filter((m) => m.msg_id !== tempId);
+      saveCache();
+      renderShoutbox();
       showToast(err.message, true);
-    } finally {
-      setLoading(false);
     }
   });
 
-  // 길드 전광판 메시지 삭제
+  // 길드 전광판 메시지 삭제 (낙관적 즉시 반영, 스피너 없음)
   document.getElementById('messageFeedBox').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-delete-msg]');
     if (!btn || !state.currentUser) return;
-    if (!window.confirm('이 메시지를 삭제할까요?')) return;
+    const msgId = btn.dataset.deleteMsg;
+    const prevMessages = [...state.messages];
+    state.messages = state.messages.filter((m) => m.msg_id !== msgId);
+    saveCache();
+    renderShoutbox();
 
-    setLoading(true);
+    if (msgId.startsWith('TEMP_')) return;
+
     try {
       await postAction({
         action: 'deleteMessage',
         member_id: state.currentUser.member_id,
         pin: state.currentUser.pin,
-        msg_id: btn.dataset.deleteMsg,
+        msg_id: msgId,
       });
-      await refreshData(true);
-      showToast('메시지를 삭제했습니다.');
     } catch (err) {
+      state.messages = prevMessages;
+      saveCache();
+      renderShoutbox();
       showToast(err.message, true);
-    } finally {
-      setLoading(false);
     }
   });
 
@@ -1117,7 +1185,7 @@ function bindEvents() {
     });
   });
 
-  // 오늘 수련 저장
+  // 오늘 수련 저장 (단일 통신 + 로컬 즉시 반영)
   document.getElementById('dailyLogForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!state.currentUser || !getCurrentMember()) {
@@ -1131,21 +1199,44 @@ function bindEvents() {
     );
     const prevLevel = prevProfile ? prevProfile.levelInfo.level : 1;
 
+    const payload = {
+      action: 'saveDailyLog',
+      member_id: state.currentUser.member_id,
+      pin: state.currentUser.pin,
+      date: document.getElementById('logDate').value,
+      study_minutes: Number(document.getElementById('studyMinutes').value) || 0,
+      vocab_done: document.getElementById('vocabDone').checked,
+      lc_sets: Number(document.getElementById('lcSets').value) || 0,
+      rc_sets: Number(document.getElementById('rcSets').value) || 0,
+      part5_count: 0,
+      memo: document.getElementById('logMemo').value.trim(),
+    };
+
     setLoading(true);
     try {
-      await postAction({
-        action: 'saveDailyLog',
-        member_id: state.currentUser.member_id,
-        pin: state.currentUser.pin,
-        date: document.getElementById('logDate').value,
-        study_minutes: Number(document.getElementById('studyMinutes').value) || 0,
-        vocab_done: document.getElementById('vocabDone').checked,
-        lc_sets: Number(document.getElementById('lcSets').value) || 0,
-        rc_sets: Number(document.getElementById('rcSets').value) || 0,
-        part5_count: Number(document.getElementById('part5Count').value) || 0,
-        memo: document.getElementById('logMemo').value.trim(),
-      });
-      await refreshData(true);
+      const res = await postAction(payload);
+      const idx = state.dailyLogs.findIndex(
+        (l) => l.member_id === payload.member_id && l.date === payload.date
+      );
+      const updatedLog = {
+        log_id: (res && res.log_id) || (idx >= 0 ? state.dailyLogs[idx].log_id : 'L_' + Date.now()),
+        date: payload.date,
+        member_id: payload.member_id,
+        study_minutes: payload.study_minutes,
+        vocab_done: payload.vocab_done,
+        lc_sets: payload.lc_sets,
+        rc_sets: payload.rc_sets,
+        part5_count: 0,
+        memo: payload.memo,
+        updated_at: new Date().toISOString(),
+      };
+      if (idx >= 0) {
+        state.dailyLogs[idx] = updatedLog;
+      } else {
+        state.dailyLogs.push(updatedLog);
+      }
+      saveCache();
+      renderAll();
 
       const nextProfile = getAllMemberProfiles().find(
         (p) => p.member.member_id === state.currentUser.member_id
@@ -1178,21 +1269,35 @@ function bindEvents() {
       return;
     }
 
+    const payload = {
+      action: 'addMockExam',
+      member_id: state.currentUser.member_id,
+      pin: state.currentUser.pin,
+      date: document.getElementById('mockDate').value,
+      title: document.getElementById('mockTitle').value.trim(),
+      lc_score: Number(document.getElementById('lcScore').value) || 0,
+      rc_score: Number(document.getElementById('rcScore').value) || 0,
+      memo: document.getElementById('mockMemo').value.trim(),
+    };
+
     setLoading(true);
     try {
-      await postAction({
-        action: 'addMockExam',
-        member_id: state.currentUser.member_id,
-        pin: state.currentUser.pin,
-        date: document.getElementById('mockDate').value,
-        title: document.getElementById('mockTitle').value.trim(),
-        lc_score: Number(document.getElementById('lcScore').value) || 0,
-        rc_score: Number(document.getElementById('rcScore').value) || 0,
-        memo: document.getElementById('mockMemo').value.trim(),
+      const res = await postAction(payload);
+      state.mockExams.push({
+        exam_id: (res && res.exam_id) || 'E_' + Date.now(),
+        date: payload.date,
+        member_id: payload.member_id,
+        title: payload.title,
+        lc_score: payload.lc_score,
+        rc_score: payload.rc_score,
+        total_score: payload.lc_score + payload.rc_score,
+        memo: payload.memo,
+        created_at: new Date().toISOString(),
       });
       document.getElementById('mockTitle').value = '';
       document.getElementById('mockMemo').value = '';
-      await refreshData(true);
+      saveCache();
+      renderAll();
       showToast('🏅 승급전 점수 등록 완료! (+150 EXP)');
     } catch (err) {
       showToast(err.message, true);
@@ -1206,20 +1311,25 @@ function bindEvents() {
     if (!btn || !state.currentUser) return;
     if (!window.confirm('이 모의고사 기록을 삭제할까요?')) return;
 
-    setLoading(true);
+    const examId = btn.dataset.deleteMock;
+    const prevMocks = [...state.mockExams];
+    state.mockExams = state.mockExams.filter((x) => x.exam_id !== examId);
+    saveCache();
+    renderAll();
+
     try {
       await postAction({
         action: 'deleteMockExam',
         member_id: state.currentUser.member_id,
         pin: state.currentUser.pin,
-        exam_id: btn.dataset.deleteMock,
+        exam_id: examId,
       });
-      await refreshData(true);
       showToast('모의고사 기록을 삭제했습니다.');
     } catch (err) {
+      state.mockExams = prevMocks;
+      saveCache();
+      renderAll();
       showToast(err.message, true);
-    } finally {
-      setLoading(false);
     }
   });
 }
@@ -1236,7 +1346,15 @@ async function init() {
   bindEvents();
 
   if (state.currentUser && state.currentUser.inviteCode) {
-    await refreshData();
+    // 로컬 캐시가 있으면 0.1초 만에 즉시 화면 표시 후 백그라운드 동기화
+    const hasCache = loadCache() && Boolean(getMemberById(state.currentUser.member_id));
+    if (hasCache) {
+      showAppShell();
+      renderAll();
+      refreshData(true);
+    } else {
+      await refreshData();
+    }
   } else {
     showInviteGate();
   }
