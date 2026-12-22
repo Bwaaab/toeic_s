@@ -216,7 +216,7 @@ export function computeMemberRpgProfile({
     latestMock,
     totalMinutes,
     vocabCount,
-    part5Total,
+    totalSets,
     badges,
     unlockedCount: unlockedIds.size,
   };

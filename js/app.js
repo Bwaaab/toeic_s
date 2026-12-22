@@ -640,7 +640,6 @@ function renderMockTable() {
 function renderBadgesSection(profiles) {
   const select = document.getElementById('badgeMemberSelect');
   const grid = document.getElementById('badgeGrid');
-  const sub = document.getElementById('badgeOwnerSub');
 
   if (profiles.length === 0) {
     select.innerHTML = '';
