@@ -874,44 +874,21 @@ function updateTotalScorePreview() {
   document.getElementById('totalScorePreview').textContent = lc + rc;
 }
 
-function openAuthModal(defaultTab = 'avatar') {
-  const modal = document.getElementById('authModal');
-  const select = document.getElementById('existingMemberSelect');
-  select.innerHTML = state.members
-    .map((m) => `<option value="${escapeHtml(m.member_id)}">${escapeHtml(m.name)}</option>`)
-    .join('');
-
+function openAuthModal() {
   const cur = getCurrentMember();
-  if (cur) {
-    select.value = cur.member_id;
-    state.pendingModalAvatar = cur.avatar_data || '';
-    setPreviewBox('modalAvatarPreview', state.pendingModalAvatar, '🧙');
-  } else {
-    state.pendingModalAvatar = '';
-    setPreviewBox('modalAvatarPreview', '', '🧙');
+  if (!cur) {
+    showInviteGate();
+    return;
   }
-
-  document.getElementById('roomCodeGroup').classList.toggle('hidden', !state.requireRoomCode);
-  document.getElementById('regRoomCode').required = Boolean(state.requireRoomCode);
-
-  const tabToOpen = state.members.length === 0 ? 'register' : cur ? defaultTab : 'existing';
-  switchAuthTab(tabToOpen);
-  modal.classList.remove('hidden');
+  state.pendingModalAvatar = cur.avatar_data || '';
+  setPreviewBox('modalAvatarPreview', state.pendingModalAvatar, '🧙');
+  document.getElementById('settingsName').value = cur.name || '';
+  document.getElementById('settingsTarget').value = cur.target_score || 850;
+  document.getElementById('authModal').classList.remove('hidden');
 }
 
 function closeAuthModal() {
   document.getElementById('authModal').classList.add('hidden');
-  document.getElementById('loginPin').value = '';
-  document.getElementById('regPin').value = '';
-}
-
-function switchAuthTab(tab) {
-  document.getElementById('authTabAvatar').classList.toggle('active', tab === 'avatar');
-  document.getElementById('authTabExisting').classList.toggle('active', tab === 'existing');
-  document.getElementById('authTabRegister').classList.toggle('active', tab === 'register');
-  document.getElementById('avatarUpdateForm').classList.toggle('hidden', tab !== 'avatar');
-  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'existing');
-  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
 }
 
 function switchMainTab(tabName) {
@@ -1086,11 +1063,7 @@ function bindEvents() {
     if (e.target.id === 'authModal') closeAuthModal();
   });
 
-  document.getElementById('authTabAvatar').addEventListener('click', () => switchAuthTab('avatar'));
-  document.getElementById('authTabExisting').addEventListener('click', () => switchAuthTab('existing'));
-  document.getElementById('authTabRegister').addEventListener('click', () => switchAuthTab('register'));
-
-  // 모달: 내 프로필 사진 변경
+  // 내 프로필 설정 (사진 / 닉네임 / 목표 점수)
   document.getElementById('modalAvatarInput').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -1109,30 +1082,47 @@ function bindEvents() {
     setPreviewBox('modalAvatarPreview', '', '🧙');
   });
 
-  document.getElementById('avatarUpdateForm').addEventListener('submit', async (e) => {
+  document.getElementById('profileSettingsForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const cur = getCurrentMember();
     if (!state.currentUser || !cur) {
-      showToast('먼저 로그인해 주세요.', true);
+      showInviteGate();
       return;
     }
-    const prevAvatar = cur.avatar_data;
+    const newName = document.getElementById('settingsName').value.trim();
+    const newTarget = Math.min(990, Math.max(200, Number(document.getElementById('settingsTarget').value) || 850));
+    if (!newName || newName.length > 15) {
+      showToast('닉네임은 1~15자로 입력해 주세요.', true);
+      return;
+    }
+
+    const prev = {
+      name: cur.name,
+      target_score: cur.target_score,
+      avatar_data: cur.avatar_data,
+    };
+
+    cur.name = newName;
+    cur.target_score = newTarget;
     cur.avatar_data = state.pendingModalAvatar;
     closeAuthModal();
     saveCache();
     renderAll();
-    showToast('🖼️ 프로필 사진을 저장 중...');
 
     try {
       await postAction({
-        action: 'updateAvatar',
+        action: 'updateProfile',
         member_id: state.currentUser.member_id,
         pin: state.currentUser.pin,
+        name: newName,
+        target_score: newTarget,
         avatar_data: state.pendingModalAvatar,
       });
-      showToast('🖼️ 프로필 사진이 저장되었습니다!');
+      showToast('⚙️ 프로필이 저장되었습니다!');
     } catch (err) {
-      cur.avatar_data = prevAvatar;
+      cur.name = prev.name;
+      cur.target_score = prev.target_score;
+      cur.avatar_data = prev.avatar_data;
       saveCache();
       renderAll();
       showToast(err.message, true);
@@ -1233,56 +1223,6 @@ function bindEvents() {
       saveCache();
       renderShoutbox();
       showToast(err.message, true);
-    }
-  });
-
-  // 기존 모험가 로그인
-  document.getElementById('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const member_id = document.getElementById('existingMemberSelect').value;
-    const pin = document.getElementById('loginPin').value.trim();
-    if (!member_id) return;
-
-    setLoading(true);
-    try {
-      const res = await postAction({ action: 'verifyPin', member_id, pin });
-      saveAuth(res.member.member_id, pin);
-      closeAuthModal();
-      renderAll();
-      showToast(`⚔️ ${res.member.name}님, 토익 스터디에 오신 것을 환영합니다!`);
-    } catch (err) {
-      showToast(err.message, true);
-    } finally {
-      setLoading(false);
-    }
-  });
-
-  // 신규 모험가 가입 (모달)
-  document.getElementById('registerForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const roomCode = document.getElementById('regRoomCode').value.trim();
-    const name = document.getElementById('regName').value.trim();
-    const pin = document.getElementById('regPin').value.trim();
-    const targetScore = Number(document.getElementById('regTarget').value) || 850;
-
-    setLoading(true);
-    try {
-      const res = await postAction({
-        action: 'register',
-        inviteCode: roomCode,
-        roomCode,
-        name,
-        pin,
-        targetScore,
-      });
-      saveAuth(res.member.member_id, pin, roomCode);
-      closeAuthModal();
-      await refreshData(true);
-      showToast(`✨ ${res.member.name}님이 토익 스터디에 합류했습니다!`);
-    } catch (err) {
-      showToast(err.message, true);
-    } finally {
-      setLoading(false);
     }
   });
 

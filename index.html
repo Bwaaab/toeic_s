@@ -419,69 +419,39 @@
     </main>
   </div>
 
-  <!-- 프로필 선택 / 신규 등록 모달 -->
+  <!-- 내 프로필 설정 모달 (사진 / 닉네임 / 목표 점수 변경) -->
   <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card rpg-box">
       <div class="modal-header">
-        <h2 id="authModalTitle" class="pixel-font">🧙 모험가 아이디 설정</h2>
+        <h2 id="authModalTitle" class="pixel-font">⚙️ 내 프로필 설정</h2>
         <button id="closeAuthModal" class="btn btn-icon" type="button" aria-label="닫기">✕</button>
       </div>
 
-      <div class="modal-tabs modal-tabs-3">
-        <button id="authTabAvatar" class="modal-tab active" type="button">내 사진 변경</button>
-        <button id="authTabExisting" class="modal-tab" type="button">모험가 전환</button>
-        <button id="authTabRegister" class="modal-tab" type="button">신규 가입</button>
-      </div>
-
-      <!-- 내 프로필 사진 변경 폼 -->
-      <form id="avatarUpdateForm" class="stack-form">
-        <div class="avatar-upload-row">
-          <div id="modalAvatarPreview" class="avatar-preview-box">🧙</div>
-          <div class="avatar-upload-actions">
-            <label for="modalAvatarInput" class="btn btn-ghost btn-sm">사진 선택</label>
-            <button id="modalAvatarClear" type="button" class="btn btn-danger-ghost">기본 캐릭터로</button>
-            <input id="modalAvatarInput" type="file" accept="image/*" class="hidden" />
-            <small class="block-hint">자동 128×128 압축 후 구글 시트에 저장됩니다.</small>
+      <form id="profileSettingsForm" class="stack-form">
+        <div class="form-group">
+          <label>🖼️ 프로필 사진</label>
+          <div class="avatar-upload-row">
+            <div id="modalAvatarPreview" class="avatar-preview-box">🧙</div>
+            <div class="avatar-upload-actions">
+              <label for="modalAvatarInput" class="btn btn-ghost btn-sm">사진 선택</label>
+              <button id="modalAvatarClear" type="button" class="btn btn-danger-ghost">기본 캐릭터</button>
+              <input id="modalAvatarInput" type="file" accept="image/*" class="hidden" />
+            </div>
           </div>
         </div>
-        <button type="submit" class="btn btn-gold btn-block pixel-font">💾 프로필 사진 저장</button>
-      </form>
 
-      <!-- 기존 멤버 선택 폼 -->
-      <form id="loginForm" class="stack-form hidden">
-        <div class="form-group">
-          <label for="existingMemberSelect">내 이름 선택</label>
-          <select id="existingMemberSelect" required></select>
-        </div>
-        <div class="form-group">
-          <label for="loginPin">4자리 PIN 번호</label>
-          <input id="loginPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="숫자 4자리" required />
-        </div>
-        <p class="form-hint">한 번 인증하면 이 기기(아이패드/노트북)에 자동 기억됩니다.</p>
-        <button type="submit" class="btn btn-primary btn-block pixel-font">입장하기 ▶</button>
-      </form>
-
-      <!-- 신규 등록 폼 -->
-      <form id="registerForm" class="stack-form hidden">
-        <div class="form-group" id="roomCodeGroup">
-          <label for="regRoomCode">길드 입장 코드</label>
-          <input id="regRoomCode" type="text" placeholder="방장에게 받은 코드 입력" />
-        </div>
-        <div class="form-group">
-          <label for="regName">모험가 닉네임</label>
-          <input id="regName" type="text" maxlength="15" placeholder="예: 민수" required />
-        </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="regPin">4자리 PIN 설정</label>
-            <input id="regPin" type="password" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="숫자 4자리" required />
+            <label for="settingsName">✏️ 닉네임</label>
+            <input id="settingsName" type="text" maxlength="15" required />
           </div>
           <div class="form-group">
-            <label for="regTarget">목표 점수</label>
-            <input id="regTarget" type="number" min="200" max="990" step="5" value="850" required />
+            <label for="settingsTarget">🎯 목표 점수</label>
+            <input id="settingsTarget" type="number" min="200" max="990" step="5" required />
           </div>
         </div>
-        <button type="submit" class="btn btn-gold btn-block pixel-font">길드 가입하기 ✨</button>
+
+        <button type="submit" class="btn btn-gold btn-block pixel-font">💾 프로필 저장</button>
       </form>
     </div>
   </div>

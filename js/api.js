@@ -201,6 +201,25 @@ function handleDemoPost(payload) {
     return { ok: true, avatar_data: m.avatar_data };
   }
 
+  if (action === 'updateProfile') {
+    const m = verify();
+    const name = String(payload.name || '').trim();
+    if (!name || name.length > 15) throw new Error('닉네임은 1~15자로 입력해 주세요.');
+    if (
+      db.members.some(
+        (other) => other.member_id !== m.member_id && other.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      throw new Error('이미 다른 스터디원이 사용 중인 닉네임입니다.');
+    }
+    m.name = name;
+    m.target_score = Math.min(990, Math.max(200, Number(payload.target_score) || m.target_score || 850));
+    m.avatar_data = String(payload.avatar_data || '');
+    saveDemoDb(db);
+    const { pin: _pin, ...publicMember } = m;
+    return { ok: true, member: publicMember };
+  }
+
   if (action === 'saveDailyLog') {
     verify();
     const existingIdx = db.dailyLogs.findIndex(

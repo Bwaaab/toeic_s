@@ -378,6 +378,43 @@ function doPost(e) {
       return jsonResponse_({ ok: true, avatar_data: avatarData });
     }
 
+    if (action === 'updateProfile') {
+      const m = findAndVerifyMember_(ss, payload.member_id, payload.pin);
+      const name = String(payload.name || '').trim();
+      const targetScore = Math.min(990, Math.max(200, Number(payload.target_score) || Number(m.target_score) || 850));
+      const avatarData = sanitizeAvatarData_(payload.avatar_data);
+
+      if (!name || name.length > 15) {
+        return jsonResponse_({ ok: false, error: '닉네임은 1~15자로 입력해 주세요.' });
+      }
+
+      const existing = readSheetObjects_(ss, 'Members');
+      const dup = existing.find(function (other) {
+        return String(other.member_id) !== String(m.member_id) &&
+          String(other.name).trim().toLowerCase() === name.toLowerCase();
+      });
+      if (dup) {
+        return jsonResponse_({ ok: false, error: '이미 다른 스터디원이 사용 중인 닉네임입니다.' });
+      }
+
+      const sheet = ss.getSheetByName('Members');
+      sheet.getRange(m._rowIndex, 2).setValue(name);
+      sheet.getRange(m._rowIndex, 4).setValue(targetScore);
+      sheet.getRange(m._rowIndex, 7).setValue(avatarData);
+
+      return jsonResponse_({
+        ok: true,
+        member: {
+          member_id: String(m.member_id),
+          name: name,
+          target_score: targetScore,
+          color: String(m.color || '#4F46E5'),
+          joined_at: formatTimestampValue_(m.joined_at),
+          avatar_data: avatarData,
+        },
+      });
+    }
+
     if (action === 'saveDailyLog') {
       findAndVerifyMember_(ss, payload.member_id, payload.pin);
       const dateStr = formatDateValue_(payload.date);
