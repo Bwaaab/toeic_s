@@ -150,15 +150,28 @@
     <main class="main-content">
       <!-- 탭 1: 길드광장 (간소화 배치: 상단 랭킹+전광판 50:50 -> 일퀘 -> 상태창 -> 차트) -->
       <section id="tab-dashboard" class="tab-panel active">
-        <!-- 1단: 왼쪽 랭킹 / 오른쪽 길드 전광판 -->
+        <!-- 1단: 왼쪽(랭킹 + 일일 퀘스트) / 오른쪽(길드 전광판 전체 높이) -->
         <div class="top-split-grid">
-          <article class="rpg-box ranking-panel">
-            <div class="shoutbox-top">
-              <div class="shoutbox-label pixel-font">🏆 길드 랭킹</div>
-              <span id="rankingSummaryBadge" class="badge badge-neutral">0명 참여</span>
-            </div>
-            <div id="compactLeaderboardList" class="compact-rank-list"></div>
-          </article>
+          <div class="top-left-stack">
+            <article class="rpg-box ranking-panel">
+              <div class="shoutbox-top">
+                <div class="shoutbox-label pixel-font">🏆 길드 랭킹</div>
+                <span id="rankingSummaryBadge" class="badge badge-neutral">0명 참여</span>
+              </div>
+              <div id="compactLeaderboardList" class="compact-rank-list"></div>
+            </article>
+
+            <article class="rpg-box quest-board">
+              <div class="card-header-inline">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <h2 class="pixel-font">📜 일일 퀘스트</h2>
+                  <span id="questProgressBadge" class="badge badge-primary pixel-font">0/3</span>
+                </div>
+                <span id="questAllClearBadge" class="clear-stamp pixel-font hidden">ALL CLEAR!</span>
+              </div>
+              <div id="dailyQuestList" class="quest-list"></div>
+            </article>
+          </div>
 
           <section class="rpg-box shoutbox-panel">
             <div class="shoutbox-top">
@@ -180,18 +193,6 @@
             </form>
           </section>
         </div>
-
-        <!-- 2단: 일일 퀘스트 보드 (슬림 가로 3칸) -->
-        <article class="rpg-box quest-board section-block">
-          <div class="card-header-inline">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <h2 class="pixel-font">📜 일일 퀘스트</h2>
-              <span id="questProgressBadge" class="badge badge-primary pixel-font">0/3</span>
-            </div>
-            <span id="questAllClearBadge" class="clear-stamp pixel-font hidden">ALL CLEAR!</span>
-          </div>
-          <div id="dailyQuestList" class="quest-list quest-list-horizontal"></div>
-        </article>
 
         <!-- 3단: 길드원 현황 (RPG 스테이터스 카드) -->
         <section class="section-block">

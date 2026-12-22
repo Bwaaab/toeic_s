@@ -396,12 +396,19 @@ body {
   font-size: 0.86rem;
 }
 
-/* 1단 50:50 분할 (왼쪽 랭킹 / 오른쪽 길드 전광판) */
+/* 1단 50:50 분할 (왼쪽: 랭킹 + 일퀘 / 오른쪽: 길드 전광판 풀 높이) */
 .top-split-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: stretch;
+}
+
+.top-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 
 .ranking-panel,
@@ -410,6 +417,10 @@ body {
   background: linear-gradient(180deg, #16213a 0%, #121a2e 100%);
   display: flex;
   flex-direction: column;
+}
+
+.shoutbox-panel {
+  height: 100%;
 }
 
 .compact-rank-list {
@@ -577,14 +588,14 @@ body {
   background: #0c1324;
   border: 1.5px solid #2b3e66;
   border-radius: 5px;
-  padding: 10px;
+  padding: 12px;
   margin-bottom: 10px;
-  min-height: 132px;
-  max-height: 185px;
+  min-height: 260px;
+  max-height: 460px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   flex: 1;
 }
 
@@ -1787,6 +1798,10 @@ textarea {
   .charts-grid,
   .form-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .msg-feed-box {
+    min-height: 160px;
+    max-height: 240px;
   }
 }
 
